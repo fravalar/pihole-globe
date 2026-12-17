@@ -9,6 +9,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
+    "dev:web": "vite --config vite.web.config.ts",
     "dist": "electron-vite build && electron-packager . pihole-globe --platform=win32 --arch=x64 --out=release --overwrite --ignore=\"^/(src|\\.impeccable|\\.claude)\"",
     "test": "vitest run"
   },
