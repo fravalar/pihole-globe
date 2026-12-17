@@ -11,3 +11,4 @@ release/
 data/geo/
 settings.json
 .DS_Store
+.claude/
