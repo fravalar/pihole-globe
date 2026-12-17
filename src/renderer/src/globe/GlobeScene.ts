@@ -58,6 +58,8 @@ export class GlobeScene {
   filter: ArcFilter = { client: null, category: null, cc: null }
   /** congela la simulación (la cámara sigue siendo movible) */
   paused = false
+  /** giro automático del globo (interruptor del usuario) */
+  rotate = true
   /** multiplicador de tiempo: 1, 2 o 3 */
   speed = 1
 
@@ -147,7 +149,7 @@ export class GlobeScene {
     this.controls.addEventListener('end', () => {
       if (opts.reduced) return
       clearTimeout(this.resumeTimer)
-      this.resumeTimer = window.setTimeout(() => { if (!this.selected) this.controls.autoRotate = true }, 4000)
+      this.resumeTimer = window.setTimeout(() => { if (!this.selected) this.controls.autoRotate = this.rotate }, 4000)
     })
 
     this.disposables.push(...buildEarth(this.scene, this.tex, col))
@@ -238,6 +240,13 @@ export class GlobeScene {
     this.homeDot.geometry.attributes.position!.needsUpdate = true
   }
 
+  /** Activa o detiene el giro automático; arrastrar o seleccionar un país no lo reactiva si está apagado. */
+  setRotate(on: boolean): void {
+    this.rotate = on
+    clearTimeout(this.resumeTimer)
+    this.controls.autoRotate = on && !this.opts.reduced && !this.selected
+  }
+
   setSelected(cc: string | null): void {
     if (cc === this.selected) return
     this.selected = cc
@@ -252,7 +261,7 @@ export class GlobeScene {
       this.focusFrom.copy(this.camera.position).normalize()
       this.focusT = this.opts.reduced ? 1 : 0
     } else if (!this.opts.reduced) {
-      this.resumeTimer = window.setTimeout(() => { this.controls.autoRotate = true }, 3000)
+      this.resumeTimer = window.setTimeout(() => { this.controls.autoRotate = this.rotate }, 3000)
     }
   }
 

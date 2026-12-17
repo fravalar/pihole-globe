@@ -1,4 +1,4 @@
-import { computed, reactive, ref, shallowRef } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { DEFAULT_SETTINGS } from '../../../shared/types'
 import type { AppSettings, CategoryId, ClientStat, ConnectionState, FeedEvent, FeedSource, PreloadApi, Sev, Summary, TopDomain } from '../../../shared/types'
@@ -49,6 +49,10 @@ export const useFeedStore = defineStore('feed', () => {
   // control
   const paused = ref(false)
   const speed = ref(1)
+  // giro automático del globo: se recuerda entre arranques
+  const ROTATE_KEY = 'pihole-globe.rotate'
+  const rotate = ref((() => { try { return localStorage.getItem(ROTATE_KEY) !== '0' } catch { return true } })())
+  watch(rotate, (v) => { try { localStorage.setItem(ROTATE_KEY, v ? '1' : '0') } catch { /* sin almacenamiento: no se recuerda */ } })
 
   // datos de la fuente (sondeo)
   const summary = shallowRef<Summary | null>(null)
@@ -265,7 +269,7 @@ export const useFeedStore = defineStore('feed', () => {
   }
 
   return {
-    conn, loaded, settings, hasPassword, settingsOpen, paused, speed,
+    conn, loaded, settings, hasPassword, settingsOpen, paused, speed, rotate,
     summary, topBlocked, topAllowed, clients, live, events, qps, catCounts, sevCounts, spike, threat,
     filter, selected, isError, geoEnabled, hasFilter, phase, filteredLive, qpsNow, country,
     attach, detach, setGlobeSink, testConnection, retry, refresh, saveSettings, savePassword,

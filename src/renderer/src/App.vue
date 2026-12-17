@@ -41,7 +41,8 @@ function onKey(e: KeyboardEvent) {
     if (el?.closest('button, a, [role="switch"]')) return
     e.preventDefault()
     store.paused = !store.paused
-  } else if (e.key === 'f' || e.key === 'F') toggleFullscreen()
+  } else if (e.key === 'r' || e.key === 'R') store.rotate = !store.rotate
+  else if (e.key === 'f' || e.key === 'F') toggleFullscreen()
   else if (e.key === '1' || e.key === '2' || e.key === '3') store.speed = Number(e.key)
 }
 

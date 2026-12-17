@@ -24,6 +24,7 @@ export const ICONS: Record<string, string[]> = {
   close: ['M6 6l12 12', 'M18 6L6 18'],
   pause: ['M8 5v14', 'M16 5v14'],
   play: ['M7 4l13 8-13 8z'],
+  rotate: ['M21 12a9 9 0 1 1-3-6.7', 'M21 4v5h-5'],
   refresh: ['M20 11a8 8 0 0 0-14-4L4 9', 'M4 4v5h5', 'M4 13a8 8 0 0 0 14 4l2-2', 'M20 20v-5h-5'],
   sliders: ['M4 8h7', 'M15 8h5', 'M13 5.5v5', 'M4 16h3', 'M11 16h9', 'M9 13.5v5'],
   fullscreen: ['M4 9V4h5', 'M20 9V4h-5', 'M4 15v5h5', 'M20 15v5h-5'],

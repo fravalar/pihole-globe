@@ -99,6 +99,9 @@ const en: typeof es = {
     resume: 'Resume (Space)',
     speed: 'Speed x{n} (key {n})',
     fullscreen: 'Fullscreen (F)',
+    rotate: 'Auto-rotate globe (R)',
+    rotateOn: 'Rotation on',
+    rotateOff: 'Rotation stopped',
     paused: 'Paused',
     pausedNote: 'The globe and the live list are stopped; counters keep running.',
     connecting: 'Connecting to Pi-hole…',
@@ -180,7 +183,7 @@ const en: typeof es = {
     invalidUrl: 'The URL must start with http:// or https://',
     invalidCoords: 'Latitude between -90 and 90, longitude between -180 and 180.',
     shortcuts: 'Shortcuts',
-    shortcutsList: 'Space: pause · 1 2 3: speed · F: fullscreen · Esc: close panels',
+    shortcutsList: 'Space: pause · R: rotate globe · 1 2 3: speed · F: fullscreen · Esc: close panels',
   },
 }
 

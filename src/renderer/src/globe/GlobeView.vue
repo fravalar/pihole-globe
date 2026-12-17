@@ -23,9 +23,11 @@ const props = withDefaults(defineProps<{
   paused: boolean
   /** 1, 2 o 3 */
   speed: number
+  /** giro automático; por defecto encendido */
+  rotate?: boolean
   /** destino de los arcos; por defecto España */
   home?: { lat: number; lon: number }
-}>(), { home: () => HOME_DEFAULT })
+}>(), { home: () => HOME_DEFAULT, rotate: true })
 
 const emit = defineEmits<{
   /** el usuario hace clic en un país del globo (null = deseleccionar) */
@@ -73,6 +75,7 @@ onMounted(() => {
   s.filter = { ...props.filter }
   s.paused = props.paused
   s.speed = props.speed
+  s.setRotate(props.rotate)
   s.setSelected(props.filter.cc)
   scene.value = s
   s.start()
@@ -87,6 +90,7 @@ watch(() => props.filter, (f) => {
 }, { deep: true })
 watch(() => props.paused, (v) => { if (scene.value) scene.value.paused = v })
 watch(() => props.speed, (v) => { if (scene.value) scene.value.speed = v })
+watch(() => props.rotate, (v) => { scene.value?.setRotate(v) })
 watch(() => props.home, (h) => {
   model.setHome(h)
   scene.value?.setHome()

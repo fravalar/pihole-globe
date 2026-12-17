@@ -32,7 +32,7 @@ const chips = computed(() => {
 <template>
   <div class="@container relative min-w-0 overflow-clip">
     <div class="absolute inset-0" role="img" :aria-label="t('globe.aria')">
-      <GlobeView ref="globe" class="size-full" :filter="filter" :paused="store.paused" :speed="store.speed" @pick-country="store.pickCountry" />
+      <GlobeView ref="globe" class="size-full" :filter="filter" :paused="store.paused" :speed="store.speed" :rotate="store.rotate" @pick-country="store.pickCountry" />
     </div>
 
     <!-- filtros por categoría: color + glifo + texto -->
@@ -43,7 +43,14 @@ const chips = computed(() => {
     </div>
 
     <!-- controles -->
-    <div class="absolute top-3 right-3 z-10 flex gap-1.5" role="group" :aria-label="t('globe.controls')">
+    <div class="absolute top-3 right-3 z-10 flex items-center gap-1.5" role="group" :aria-label="t('globe.controls')">
+      <button class="chip gap-2 px-2.5" role="switch" :aria-checked="store.rotate" :aria-label="t('globe.rotate')" v-tip="t('globe.rotate')" @click="store.rotate = !store.rotate">
+        <Icon name="rotate" class="size-4" :class="store.rotate ? 'text-ink' : 'text-ink-3'" />
+        <span class="border-ink/40 relative h-5 w-9 shrink-0 rounded-full border transition-colors duration-150" :class="store.rotate ? 'bg-ink/25' : 'bg-ground'">
+          <span class="bg-ink absolute top-0.5 size-3.5 rounded-full transition-all duration-150" :class="store.rotate ? 'left-[1.1rem]' : 'left-0.5 opacity-60'" />
+        </span>
+        <span class="sr-only">{{ store.rotate ? t('globe.rotateOn') : t('globe.rotateOff') }}</span>
+      </button>
       <button class="btn-ico" :aria-pressed="store.paused" :aria-label="store.paused ? t('globe.resume') : t('globe.pause')" v-tip="store.paused ? t('globe.resume') : t('globe.pause')" @click="store.paused = !store.paused"><Icon :name="store.paused ? 'play' : 'pause'" class="size-4" /></button>
       <button v-for="n in [1, 2, 3]" :key="n" class="btn-ico text-xs" :aria-pressed="store.speed === n" v-tip="t('globe.speed', { n })" :aria-label="t('globe.speed', { n })" @click="store.speed = n">x{{ n }}</button>
       <button class="btn-ico" :aria-label="t('globe.fullscreen')" v-tip="t('globe.fullscreen')" @click="emit('fullscreen')"><Icon name="fullscreen" class="size-4" /></button>

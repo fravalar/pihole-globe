@@ -97,6 +97,9 @@ export default {
     resume: 'Reanudar (Espacio)',
     speed: 'Velocidad x{n} (tecla {n})',
     fullscreen: 'Pantalla completa (F)',
+    rotate: 'Giro automático del globo (R)',
+    rotateOn: 'Giro activado',
+    rotateOff: 'Giro detenido',
     paused: 'En pausa',
     pausedNote: 'El globo y el listado en vivo están detenidos; los contadores siguen.',
     connecting: 'Conectando con el Pi-hole…',
@@ -178,6 +181,6 @@ export default {
     invalidUrl: 'La URL debe empezar por http:// o https://',
     invalidCoords: 'Latitud entre -90 y 90, longitud entre -180 y 180.',
     shortcuts: 'Atajos',
-    shortcutsList: 'Espacio: pausa · 1 2 3: velocidad · F: pantalla completa · Esc: cerrar paneles',
+    shortcutsList: 'Espacio: pausa · R: giro del globo · 1 2 3: velocidad · F: pantalla completa · Esc: cerrar paneles',
   },
 }
