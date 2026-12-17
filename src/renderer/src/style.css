@@ -10,3 +10,9 @@
 }
 
 html, body { background: var(--color-ground); color: var(--color-ink); }
+
+/* Tokens del globo (acento naranja-rojo y menta de "defensa"). `static` los emite aunque no se use ninguna utilidad. */
+@theme static {
+  --color-accent: #ff4a2b;
+  --color-mint: #5eead4;
+}
