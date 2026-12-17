@@ -92,6 +92,21 @@ describe('PiholeFeed', () => {
     feed.stop()
   })
 
+  it('ignora el list_id de consultas permitidas (CACHE) al categorizar', async () => {
+    const listNames = vi.fn(async () => new Map([[132, 'https://openphish.com/feed.txt']]))
+    const { feed, events } = setup({
+      client: {
+        recentQueries: vi.fn(async () => [pq(1, 'a.root-servers.net', { status: 'CACHE', outcome: 'allowed' }, 132)]),
+        listNames,
+      },
+    })
+    feed.start()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(events[0]).toMatchObject({ category: 'other', sev: 1 })
+    expect(listNames).not.toHaveBeenCalled()
+    feed.stop()
+  })
+
   it('errores: unreachable con backoff creciente y recuperación a ok', async () => {
     const queriesAfter = vi.fn()
       .mockRejectedValueOnce(new PiholeError('unreachable', 'x'))
