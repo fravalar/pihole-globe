@@ -1,5 +1,41 @@
+import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BrowserWindow, session, shell } from 'electron'
+import { pathToFileURL } from 'node:url'
+import { app, BrowserWindow, safeStorage, session, shell } from 'electron'
+import { IPC } from '../shared/types'
+import type { ConnectionState, FeedEvent } from '../shared/types'
+import { createGeoService } from './geo'
+import { registerIpc } from './ipc'
+import { PiholeService } from './service'
+import { createSettingsStore } from './settings'
+
+const RENDERER_URL = process.env['ELECTRON_RENDERER_URL']
+const RENDERER_FILE = pathToFileURL(join(__dirname, '../renderer/index.html')).href
+
+/** Solo el documento propio de la app puede usar el IPC (dev server en desarrollo, index.html empaquetado). */
+function isTrustedUrl(url: string): boolean {
+  if (RENDERER_URL) return url === RENDERER_URL || url.startsWith(`${RENDERER_URL}/`)
+  return url === RENDERER_FILE
+}
+
+function sendToRenderer(channel: string, payload: unknown): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send(channel, payload)
+  }
+}
+
+/** Primer .mmdb que haya en data/geo (DB-IP Lite, no se versiona). */
+function findGeoDb(): string | undefined {
+  for (const dir of [join(app.getAppPath(), 'data', 'geo'), join(app.getPath('userData'), 'geo')]) {
+    try {
+      const f = readdirSync(dir).find((n) => n.endsWith('.mmdb'))
+      if (f) return join(dir, f)
+    } catch {
+      // el directorio puede no existir
+    }
+  }
+  return undefined
+}
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -25,15 +61,40 @@ function createWindow(): void {
   })
   win.webContents.on('will-navigate', (e) => e.preventDefault())
 
-  if (process.env['ELECTRON_RENDERER_URL']) void win.loadURL(process.env['ELECTRON_RENDERER_URL'])
+  if (RENDERER_URL) void win.loadURL(RENDERER_URL)
   else void win.loadFile(join(__dirname, '../renderer/index.html'))
 }
+
+let service: PiholeService | null = null
+let quitting = false
 
 void app.whenReady().then(() => {
   // El renderer no necesita ningún permiso del navegador.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false))
+  session.defaultSession.setPermissionCheckHandler(() => false)
+
+  const settings = createSettingsStore({ dir: app.getPath('userData'), cipher: safeStorage })
+  service = new PiholeService({
+    settings,
+    sendState: (s: ConnectionState) => sendToRenderer(IPC.connectionState, s),
+    sendEvent: (e: FeedEvent) => sendToRenderer(IPC.feedEvent, e),
+    createGeo: createGeoService,
+    geoDbPath: findGeoDb,
+    // Los mensajes ya vienen saneados (nunca contraseña ni sid).
+    log: (m) => console.log(`[pihole] ${m}`),
+  })
+  registerIpc({ service, settings, isTrustedUrl })
+
   createWindow()
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
 })
 
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
+
+// Al salir se cierra la sesión del Pi-hole (DELETE /api/auth) antes de terminar, con tope de 3 s.
+app.on('before-quit', (e) => {
+  if (quitting || !service) return
+  e.preventDefault()
+  quitting = true
+  void Promise.race([service.dispose(), new Promise((r) => setTimeout(r, 3000))]).finally(() => app.quit())
+})
