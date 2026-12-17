@@ -1,0 +1,13 @@
+node_modules/
+out/
+dist/
+release/
+.impeccable/review/
+.impeccable/mocks/
+*.log
+.env
+.env.*
+*.mmdb
+data/geo/
+settings.json
+.DS_Store

@@ -1,0 +1,12 @@
+@import 'tailwindcss';
+@import '@fontsource/bebas-neue';
+@import '@fontsource-variable/jetbrains-mono';
+
+@theme {
+  --font-display: 'Bebas Neue', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --color-ground: #0b0b0d;
+  --color-ink: #efeae0;
+}
+
+html, body { background: var(--color-ground); color: var(--color-ink); }
