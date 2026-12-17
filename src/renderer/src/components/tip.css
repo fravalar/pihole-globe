@@ -1,0 +1,6 @@
+.cy-tip { position: fixed; inset: auto; margin: 0; border: 0; padding: 0.35rem 0.6rem; overflow: visible; width: max-content; max-width: 17rem; border-radius: 6px; background: var(--color-ink); color: var(--color-ground); font: 500 var(--text-2xs) / 1.4 var(--font-mono); letter-spacing: 0.02em; pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity 150ms ease-out, transform 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+.cy-tip[data-side='bottom'] { transform: translateY(-4px); }
+.cy-tip.cy-tip-on { opacity: 1; transform: none; }
+.cy-tip::after { content: ''; position: absolute; left: var(--ax, 50%); bottom: -4px; width: 10px; height: 10px; border-radius: 2px; background: inherit; transform: translateX(-50%) rotate(45deg); }
+.cy-tip[data-side='bottom']::after { bottom: auto; top: -4px; }
+@media (prefers-reduced-motion: reduce) { .cy-tip { transition: none; transform: none; } }

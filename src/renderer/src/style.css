@@ -2,11 +2,132 @@
 @import '@fontsource/bebas-neue';
 @import '@fontsource-variable/jetbrains-mono';
 
+/*
+ * Mundo visual heredado del playground three.js del portfolio:
+ * fondo casi negro, tinta crema, Bebas Neue para cifras, JetBrains Mono para datos.
+ * Semántica de color (PRODUCT.md): menta = bloqueada (la defensa funcionó), crema tenue = permitida,
+ * el naranja-rojo SOLO para lo grave (malware/phishing, picos anómalos). El foco y la selección van en crema.
+ */
 @theme {
   --font-display: 'Bebas Neue', sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
   --color-ground: #0b0b0d;
   --color-ink: #efeae0;
+  /* tintas secundarias sólidas (AA sobre ground y panel): 9:1 y 5.6:1 */
+  --color-ink-2: #b9b4a8;
+  --color-ink-3: #8f8b82;
+  --color-panel: #111114;
+  --color-line: #26262b;
+  --color-accent: #ff5a1f;
+  --color-mint: #5eead4;
+
+  /* categorías: cada una con color propio Y glifo propio (ver components/catalog.ts) */
+  --color-cat-ads: #f2c14e;
+  --color-cat-tracking: #b99bff;
+  --color-cat-malware: #ff5a1f;
+  --color-cat-telemetry: #4fb3e8;
+  --color-cat-other: #a8a59b;
+
+  /* escala fija en rem (Operate): no fluida */
+  --text-2xs: 0.75rem;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 0.9375rem;
+  --text-fig: 2.5rem;
+  --text-fig-lg: 3.5rem;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-html, body { background: var(--color-ground); color: var(--color-ink); }
+:root {
+  --col-w: clamp(17.5rem, 19vw, 21rem);
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection { background: color-mix(in srgb, var(--color-ink) 28%, transparent); color: var(--color-ink); }
+
+:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+
+/* barras de desplazamiento tintadas */
+* { scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
+
+@layer components {
+  /* etiqueta de módulo */
+  .cap {
+    display: flex; align-items: center; gap: 0.5rem;
+    font: 500 var(--text-2xs) / 1.2 var(--font-mono);
+    letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-ink-2);
+  }
+  .hint { font: 400 var(--text-2xs) / 1.45 var(--font-mono); color: var(--color-ink-3); }
+  .module { border: 1px solid var(--color-line); background: var(--color-panel); border-radius: 0.5rem; padding: 0.75rem; }
+  .fig { font-family: var(--font-display); font-size: var(--text-fig); line-height: 1; letter-spacing: 0.01em; }
+
+  /* botón redondo de icono */
+  .btn-ico {
+    display: grid; place-items: center; width: 2.25rem; height: 2.25rem; flex: none;
+    border: 1px solid color-mix(in srgb, var(--color-ink) 22%, transparent); border-radius: 999px;
+    background: color-mix(in srgb, var(--color-ground) 85%, transparent);
+    transition: background-color 150ms, border-color 150ms, color 150ms;
+  }
+  .btn-ico:hover { background: color-mix(in srgb, var(--color-ink) 12%, var(--color-ground)); }
+  .btn-ico[aria-pressed='true'], .btn-ico[aria-expanded='true'] { border-color: var(--color-ink); background: color-mix(in srgb, var(--color-ink) 16%, var(--color-ground)); }
+
+  /* chip de filtro con icono + texto */
+  .chip {
+    display: inline-flex; align-items: center; gap: 0.4rem; height: 2.25rem; padding: 0 0.75rem 0 0.6rem;
+    border: 1px solid color-mix(in srgb, var(--color-ink) 22%, transparent); border-radius: 999px;
+    background: color-mix(in srgb, var(--color-ground) 85%, transparent);
+    font: 500 var(--text-xs) / 1 var(--font-mono); white-space: nowrap;
+    transition: background-color 150ms, border-color 150ms, opacity 150ms;
+  }
+  .chip:hover { background: color-mix(in srgb, var(--color-ink) 12%, var(--color-ground)); }
+  .chip[aria-pressed='true'] { border-color: var(--c, var(--color-ink)); background: color-mix(in srgb, var(--c, var(--color-ink)) 14%, var(--color-ground)); }
+
+  /* fila pulsable de lista */
+  .row-btn {
+    display: grid; width: 100%; align-items: center; gap: 0.5rem; padding: 0.25rem 0.375rem;
+    border-radius: 0.375rem; text-align: left; min-height: 1.5rem;
+    transition: background-color 150ms, opacity 150ms;
+  }
+  .row-btn:hover { background: color-mix(in srgb, var(--color-ink) 7%, transparent); }
+  .row-btn[aria-pressed='true'] { background: color-mix(in srgb, var(--color-ink) 12%, transparent); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.25rem; padding: 0 0.9rem;
+    border: 1px solid color-mix(in srgb, var(--color-ink) 28%, transparent); border-radius: 0.375rem;
+    font: 500 var(--text-xs) / 1 var(--font-mono); letter-spacing: 0.04em;
+    transition: background-color 150ms, border-color 150ms, opacity 150ms;
+  }
+  .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--color-ink) 10%, transparent); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--color-ink); color: var(--color-ground); border-color: var(--color-ink); }
+  .btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--color-ink) 88%, var(--color-ground)); }
+}
+
+/* entrada de fila nueva en LIVE: solo indica estado */
+.row-in { animation: row-in 200ms var(--ease-out-expo); }
+@keyframes row-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+
+/* esqueleto de carga */
+.skel { background: color-mix(in srgb, var(--color-ink) 9%, transparent); border-radius: 0.25rem; animation: skel 1.6s ease-in-out infinite; }
+@keyframes skel { 50% { opacity: 0.45; } }
+
+@keyframes blink { 50% { opacity: 0.3; } }
+.blink { animation: blink 1.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}
