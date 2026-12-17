@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Pi-hole Globe: globo de malla, arco menta (bloqueado) y anillo naranja (amenaza). Tokens de DESIGN.md. -->
+  <rect x="8" y="8" width="496" height="496" rx="108" fill="#0b0b0d"/>
+  <rect x="8" y="8" width="496" height="496" rx="108" fill="none" stroke="#26262b" stroke-width="6"/>
+  <clipPath id="g"><circle cx="256" cy="276" r="170"/></clipPath>
+  <g fill="none" stroke="#6f6b63" clip-path="url(#g)">
+    <ellipse cx="256" cy="276" rx="78" ry="170" stroke-width="12"/>
+    <path d="M256 90V462" stroke-width="12"/>
+    <path d="M60 276H452" stroke-width="12"/>
+    <path d="M60 188H452" stroke-width="12"/>
+    <path d="M60 364H452" stroke-width="12"/>
+  </g>
+  <circle cx="256" cy="276" r="170" fill="none" stroke="#b9b4a8" stroke-width="16"/>
+  <!-- arco de bloqueo: borde oscuro para separarlo de la malla, luego menta -->
+  <path d="M158 352Q200 -10 352 190" fill="none" stroke="#0b0b0d" stroke-width="44" stroke-linecap="round"/>
+  <path d="M158 352Q200 -10 352 190" fill="none" stroke="#5eead4" stroke-width="22" stroke-linecap="round"/>
+  <circle cx="158" cy="352" r="22" fill="#5eead4" stroke="#0b0b0d" stroke-width="10"/>
+  <!-- objetivo grave: anillo de acento -->
+  <circle cx="352" cy="190" r="42" fill="#0b0b0d"/>
+  <circle cx="352" cy="190" r="30" fill="none" stroke="#ff5a1f" stroke-width="16"/>
+  <circle cx="352" cy="190" r="10" fill="#ff5a1f"/>
+</svg>

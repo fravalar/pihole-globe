@@ -37,8 +37,15 @@ function findGeoDb(): string | undefined {
   return undefined
 }
 
+/**
+ * Icono de la app: build/icon.ico en Windows (nítido en barra de tareas y Alt+Tab), PNG en el resto.
+ * app.getAppPath() es la raíz del proyecto tanto en dev (electron-vite) como al ejecutar `electron .` sobre out/.
+ */
+const APP_ICON = join(app.getAppPath(), 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png')
+
 function createWindow(): void {
   const win = new BrowserWindow({
+    icon: APP_ICON,
     width: 1600,
     height: 900,
     minWidth: 1100,
@@ -67,6 +74,9 @@ function createWindow(): void {
 
 let service: PiholeService | null = null
 let quitting = false
+
+// Identidad propia en Windows: la barra de tareas agrupa y muestra el icono de la app, no el de electron.exe.
+app.setAppUserModelId('com.fvalls.piholeglobe')
 
 void app.whenReady().then(() => {
   // El renderer no necesita ningún permiso del navegador.

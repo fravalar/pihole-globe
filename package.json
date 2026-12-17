@@ -11,6 +11,7 @@
     "preview": "electron-vite preview",
     "dev:web": "vite --config vite.web.config.ts",
     "dist": "electron-vite build && electron-packager . pihole-globe --platform=win32 --arch=x64 --out=release --overwrite --ignore=\"^/(src|\\.impeccable|\\.claude)\"",
+    "icon": "electron scripts/make-icon.mjs",
     "test": "vitest run"
   },
   "dependencies": {
