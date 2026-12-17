@@ -1,9 +1,86 @@
 <script setup lang="ts">
-// Esqueleto: lo sustituye feature/globo-ui + feature/paneles.
+import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import CategoriesPanel from './components/CategoriesPanel.vue'
+import ClientsPanel from './components/ClientsPanel.vue'
+import GlobeStage from './components/GlobeStage.vue'
+import KpiBar from './components/KpiBar.vue'
+import LivePanel from './components/LivePanel.vue'
+import RatePanel from './components/RatePanel.vue'
+import SettingsPanel from './components/SettingsPanel.vue'
+import SeverityPanel from './components/SeverityPanel.vue'
+import StatusBanner from './components/StatusBanner.vue'
+import TopDomainsPanel from './components/TopDomainsPanel.vue'
+import { createBridge } from './feed'
+import { setLocale } from './i18n'
+import { useFeedStore } from './stores/feed'
+
+const store = useFeedStore()
+const { t } = useI18n()
+
+watch(() => store.settings.lang, setLocale, { immediate: true })
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) void document.exitFullscreen()
+  else void document.documentElement.requestFullscreen().catch(() => {})
+}
+
+/** Atajos: espacio = pausa, F = pantalla completa, 1/2/3 = velocidad, Esc = cerrar paneles. */
+function onKey(e: KeyboardEvent) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+  const el = e.target as HTMLElement | null
+  const typing = !!el?.closest('input, textarea, select, [contenteditable]')
+  if (e.key === 'Escape') {
+    if (store.settingsOpen) store.settingsOpen = false
+    else if (store.selected || store.filter.cc) store.closeDrawer()
+    return
+  }
+  if (typing) return
+  if (e.key === ' ' || e.code === 'Space') {
+    // sobre un botón, el espacio ya lo activa
+    if (el?.closest('button, a, [role="switch"]')) return
+    e.preventDefault()
+    store.paused = !store.paused
+  } else if (e.key === 'f' || e.key === 'F') toggleFullscreen()
+  else if (e.key === '1' || e.key === '2' || e.key === '3') store.speed = Number(e.key)
+}
+
+onMounted(() => {
+  store.attach(createBridge())
+  window.addEventListener('keydown', onKey)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey)
+  store.detach()
+})
 </script>
 
 <template>
-  <main class="h-full grid place-items-center">
-    <p class="font-mono text-sm opacity-70">Pi-hole Globe</p>
-  </main>
+  <div class="bg-ground text-ink flex h-full flex-col">
+    <KpiBar class="shrink-0" @settings="store.settingsOpen = !store.settingsOpen" />
+    <StatusBanner @settings="store.settingsOpen = true" />
+
+    <div class="relative grid min-h-0 flex-1 grid-cols-[var(--col-w)_minmax(0,1fr)_var(--col-w)] grid-rows-[minmax(0,1fr)] overflow-clip">
+      <!-- izquierda: LIVE y clientes -->
+      <aside class="border-line flex min-h-0 flex-col gap-3 border-r p-3" :aria-label="t('app.left')">
+        <LivePanel />
+        <ClientsPanel />
+      </aside>
+
+      <!-- centro: globo -->
+      <main class="min-h-0 min-w-0">
+        <GlobeStage class="size-full" @settings="store.settingsOpen = true" @fullscreen="toggleFullscreen" />
+      </main>
+
+      <!-- derecha: series y reparto -->
+      <aside class="border-line flex min-h-0 flex-col gap-3 border-l p-3" :aria-label="t('app.right')">
+        <RatePanel />
+        <TopDomainsPanel />
+        <CategoriesPanel />
+        <SeverityPanel />
+      </aside>
+
+      <SettingsPanel />
+    </div>
+  </div>
 </template>
