@@ -1,4 +1,5 @@
-import type { ClientStat, DnsQuery, Outcome, Summary, TopDomain } from '@shared/types'
+import type { ClientStat, DnsQuery, Outcome, PiholeApiVersion, Summary, TopDomain } from '@shared/types'
+import type { PiholeApi, PiholeApiOptions } from './api'
 
 /**
  * Cliente de solo lectura de la API v6 de Pi-hole (FTL).
@@ -19,7 +20,7 @@ import type { ClientStat, DnsQuery, Outcome, Summary, TopDomain } from '@shared/
  * El sid viaja SIEMPRE en la cabecera `X-FTL-SID` (nunca en la URL, para que no acabe en logs).
  */
 
-export type PiholeErrorKind = 'auth-failed' | 'unreachable' | 'error'
+export type PiholeErrorKind = 'auth-failed' | 'unreachable' | 'cert-untrusted' | 'error'
 
 export class PiholeError extends Error {
   constructor(
@@ -50,17 +51,8 @@ export interface HistoryPoint {
   forwarded: number
 }
 
-export interface PiholeClientOptions {
-  /** p. ej. http://192.168.1.33:8082 (solo http/https) */
-  baseUrl: string
-  /** se pide en cada login; así la contraseña no vive en el cliente */
-  getPassword: () => string | null | Promise<string | null>
-  fetchImpl?: typeof fetch
-  /** timeout por petición (ms) */
-  timeoutMs?: number
-  /** log sin datos sensibles; por defecto silencioso */
-  log?: (msg: string) => void
-}
+/** p. ej. baseUrl http://192.168.1.33:8082 (solo http/https); la contraseña se pide en cada login. */
+export type PiholeClientOptions = PiholeApiOptions
 
 /** Estados que Pi-hole cuenta como bloqueados. Ver mapeo en `outcomeOf`. */
 const BLOCKED_STATUSES = new Set([
@@ -133,7 +125,8 @@ export interface QueriesPage {
   rawCount: number
 }
 
-export class PiholeClient {
+export class PiholeClient implements PiholeApi {
+  readonly kind: PiholeApiVersion = 'v6'
   private readonly base: URL
   private readonly fetchImpl: typeof fetch
   private readonly timeoutMs: number
@@ -226,9 +219,7 @@ export class PiholeClient {
         redirect: 'error',
       })
     } catch (e) {
-      // Solo el código de error de red: el mensaje nativo podría arrastrar detalles de la petición.
-      const code = errorCode(e)
-      throw new PiholeError('unreachable', `Pi-hole no responde (${code})`)
+      throw networkError(e)
     }
   }
 
@@ -421,6 +412,24 @@ async function safeJson(res: Response): Promise<unknown> {
   } catch {
     return null
   }
+}
+
+const CERT_CODES = new Set([
+  'DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'CERT_HAS_EXPIRED', 'CERT_NOT_YET_VALID', 'ERR_TLS_CERT_ALTNAME_INVALID',
+])
+
+/**
+ * Error de red -> PiholeError. Solo el código de error: el mensaje nativo podría arrastrar detalles de la petición.
+ * Los fallos de certificado (Node: `cause.code`; Electron: `net::ERR_CERT_*`) dan 'cert-untrusted'.
+ * Lo reutilizan todos los clientes (v5 incluido).
+ */
+export function networkError(e: unknown): PiholeError {
+  const code = errorCode(e)
+  if (CERT_CODES.has(code) || /^ERR_CERT/.test(code) || (e instanceof Error && /ERR_CERT_|ERR_SSL_/.test(e.message))) {
+    return new PiholeError('cert-untrusted', `Certificado no fiable (${code})`)
+  }
+  return new PiholeError('unreachable', `Pi-hole no responde (${code})`)
 }
 
 function errorCode(e: unknown): string {
