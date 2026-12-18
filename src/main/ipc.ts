@@ -25,7 +25,9 @@ export function registerIpc(deps: IpcDeps): () => void {
   const handle = (channel: string, fn: (...args: unknown[]) => unknown): void => {
     ipcMain.handle(channel, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
       // Solo responde a nuestro propio documento (no a iframes ni a navegaciones inesperadas).
-      const url = event.senderFrame?.url ?? ''
+      // Solo el frame principal de la ventana (no iframes).
+      if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) throw new Error('Origen no autorizado')
+      const url = event.senderFrame.url
       if (!deps.isTrustedUrl(url)) throw new Error('Origen no autorizado')
       return fn(...args)
     })

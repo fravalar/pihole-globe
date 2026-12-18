@@ -302,6 +302,17 @@ describe('trustCert', () => {
     expect(apis[0]!.logout).toHaveBeenCalled()
   })
 
+  it('rechaza si la URL del perfil cambia mientras se lee el certificado', async () => {
+    const { service } = makeService({
+      fetchCertInfo: async () => {
+        settings.saveProfile({ id: 'default', name: 'P', url: 'https://otro.example', apiVersion: 'auto' })
+        return CERT
+      },
+    })
+    await expect(service.trustCert('default', FP)).rejects.toThrow(SettingsError)
+    expect(settings.get().profiles[0]!.tlsFingerprint).toBeNull()
+  })
+
   it('rechaza una huella arbitraria del renderer', async () => {
     const { service } = makeService({ fetchCertInfo: async () => CERT })
     await expect(service.trustCert('default', 'ef'.repeat(32))).rejects.toThrow(SettingsError)

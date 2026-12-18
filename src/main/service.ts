@@ -34,6 +34,8 @@ export interface PiholeServiceDeps {
   getFetch?: (profile: PiholeProfile) => typeof fetch | undefined
   /** Certificado que presenta ahora mismo el servidor (feature/tls-pin). Por defecto null. */
   fetchCertInfo?: (url: string) => Promise<CertInfo | null>
+  /** Se llama al borrar un perfil (libera su sesión TLS). */
+  onProfileRemoved?: (id: string) => void
   /** Barrido de la red local (feature/descubrir). Por defecto []. */
   discover?: (signal: AbortSignal) => Promise<DiscoveredPihole[]>
 }
@@ -197,6 +199,7 @@ export class PiholeService {
     const after = this.d.settings.removeProfile(id)
     const removed = before.profiles.find((p) => p.id === id)
     if (removed) this.versions.delete(this.versionKey(removed))
+    if (typeof id === 'string') this.d.onProfileRemoved?.(id)
     // Si era el activo, el cliente actual (con su sesión) es del perfil borrado.
     if (before.activeProfileId !== after.activeProfileId) await this.reset({ client: true })
     return after
@@ -232,6 +235,8 @@ export class PiholeService {
     const profile = this.d.settings.getProfile(id)
     if (!profile) throw new SettingsError('El perfil no existe')
     const info = await this.d.fetchCertInfo?.(profile.url)
+    // Si el perfil cambió de URL mientras se leía el certificado, esa huella es de otro servidor.
+    if (this.d.settings.getProfile(id)?.url !== profile.url) throw new SettingsError('El perfil ha cambiado: vuelve a probar la conexión')
     if (!info) throw new SettingsError('No se pudo leer el certificado del servidor')
     if (normalizeFingerprint(info.fingerprint) !== fp) {
       throw new SettingsError('El certificado del servidor ha cambiado: vuelve a probar la conexión')

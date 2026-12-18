@@ -4,7 +4,10 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IPC } from '../shared/types'
 
-type Handler = (event: { senderFrame?: { url: string } }, ...args: unknown[]) => unknown
+type Frame = { url: string }
+type Handler = (event: { senderFrame?: Frame; sender?: { mainFrame: Frame } }, ...args: unknown[]) => unknown
+/** evento de un frame; por defecto es el frame principal (los iframes no lo son) */
+const ev = (url: string, main = true) => { const f = { url }; return { senderFrame: f, sender: { mainFrame: main ? f : { url } } } }
 const handlers = new Map<string, Handler>()
 vi.mock('electron', () => ({
   ipcMain: {
@@ -22,7 +25,7 @@ const cipher = {
   encryptString: (s: string) => Buffer.from(s, 'utf8'),
   decryptString: (b: Buffer) => b.toString('utf8'),
 }
-const OK = { senderFrame: { url: 'http://localhost:5173/' } }
+const OK = ev('http://localhost:5173/')
 const call = (channel: string, ...args: unknown[]) => Promise.resolve().then(() => handlers.get(channel)!(OK, ...args))
 
 let dir: string
@@ -50,7 +53,7 @@ describe('registerIpc', () => {
   })
 
   it('rechaza peticiones de un origen no autorizado', () => {
-    expect(() => handlers.get(IPC.profileSave)!({ senderFrame: { url: 'https://evil.example/' } }, { name: 'x', url: 'http://a.b' })).toThrow('Origen no autorizado')
+    expect(() => handlers.get(IPC.profileSave)!(ev('https://evil.example/'), { name: 'x', url: 'http://a.b' })).toThrow('Origen no autorizado')
     expect(() => handlers.get(IPC.discover)!({}, undefined)).toThrow('Origen no autorizado')
   })
 

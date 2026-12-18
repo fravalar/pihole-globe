@@ -13,6 +13,8 @@ type Pinned = ReturnType<typeof createPinnedFetch>
 export function createPinnedManager(): {
   getFetch: (profile: PiholeProfile) => typeof fetch | undefined
   detectInsecure: (url: string, o?: { timeoutMs?: number }) => Promise<PiholeApiVersion>
+  /** descarta la sesión de un perfil borrado */
+  forget: (id: string) => void
   dispose: () => void
 } {
   const entries = new Map<string, { fp: string | null; pinned: Pinned }>()
@@ -42,6 +44,11 @@ export function createPinnedManager(): {
       } finally {
         pinned.dispose()
       }
+    },
+
+    forget(id) {
+      entries.get(id)?.pinned.dispose()
+      entries.delete(id)
     },
 
     dispose() {

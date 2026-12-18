@@ -21,6 +21,13 @@ describe('validatePiholeUrl', () => {
     expect(validatePiholeUrl('http://192.168.1.33:8082/admin')).toBe('http://192.168.1.33:8082')
     expect(validatePiholeUrl('https://pi.hole')).toBe('https://pi.hole')
   })
+  it('rechaza 0.0.0.0 y link-local (metadatos cloud), pero admite localhost y LAN', () => {
+    for (const bad of ['http://0.0.0.0', 'http://169.254.169.254', 'http://[::]', 'http://[fe80::1]:80']) {
+      expect(() => validatePiholeUrl(bad)).toThrow(SettingsError)
+    }
+    expect(validatePiholeUrl('http://localhost:8080')).toBe('http://localhost:8080')
+    expect(validatePiholeUrl('http://10.0.0.2')).toBe('http://10.0.0.2')
+  })
   it('rechaza otros esquemas, credenciales y basura', () => {
     for (const bad of ['file:///etc/passwd', 'javascript:alert(1)', 'ftp://x', 'http://u:p@host', 'no es url', '', 5, null]) {
       expect(() => validatePiholeUrl(bad)).toThrow(SettingsError)
@@ -85,6 +92,20 @@ describe('normalizeFingerprint', () => {
     for (const bad of ['', 'abc', 'zz'.repeat(32), 'ab'.repeat(31), 'ab'.repeat(33), `${FP}:`, 5, null, undefined]) {
       expect(normalizeFingerprint(bad)).toBeNull()
     }
+  })
+})
+
+describe('cambiar la URL de un perfil', () => {
+  it('borra su contraseña (no se reenvía al nuevo destino) y su huella; renombrar la conserva', () => {
+    const s = createSettingsStore({ dir, cipher: fakeCipher })
+    s.setPassword('secreta', 'default')
+    s.setTlsFingerprint('default', 'ab'.repeat(32))
+    s.saveProfile({ id: 'default', name: 'Nuevo nombre', url: s.get().profiles[0]!.url })
+    expect(s.hasPassword('default')).toBe(true)
+    expect(s.get().profiles[0]!.tlsFingerprint).toBe('ab'.repeat(32))
+    s.saveProfile({ id: 'default', name: 'P', url: 'https://otro.example' })
+    expect(s.hasPassword('default')).toBe(false)
+    expect(s.get().profiles[0]!.tlsFingerprint).toBeNull()
   })
 })
 

@@ -24,6 +24,12 @@ const API_VERSIONS: readonly ApiVersionSetting[] = ['auto', 'v5', 'v6']
 
 export class SettingsError extends Error {}
 
+/** 0.0.0.0 y link-local (169.254.0.0/16, p. ej. metadatos cloud): nunca son un Pi-hole. */
+function isBlockedHost(hostname: string): boolean {
+  const h = hostname.replace(/^\[|\]$/g, '').toLowerCase()
+  return h === '0.0.0.0' || h === '::' || /^169\.254\./.test(h) || /^fe[89ab][0-9a-f]:/.test(h)
+}
+
 /** Solo http/https, sin credenciales embebidas; se normaliza a `origin` (esquema + host + puerto). */
 export function validatePiholeUrl(value: unknown): string {
   if (typeof value !== 'string' || value.length > 2048) throw new SettingsError('URL de Pi-hole no válida')
@@ -34,6 +40,7 @@ export function validatePiholeUrl(value: unknown): string {
     throw new SettingsError('URL de Pi-hole no válida')
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new SettingsError('La URL debe ser http o https')
+  if (isBlockedHost(url.hostname)) throw new SettingsError('Host no permitido')
   if (url.username || url.password) throw new SettingsError('La URL no puede llevar usuario ni contraseña')
   if (!url.hostname) throw new SettingsError('La URL no tiene host')
   return url.origin
@@ -304,7 +311,9 @@ export function createSettingsStore(opts: { dir: string; cipher: SecretCipher })
       } else {
         const old = requireProfile(i.id)
         const idx = current.profiles.indexOf(old)
-        // Una huella fijada vale para un servidor concreto: si cambia la URL deja de valer.
+        // Huella y contraseña valen para un servidor concreto: si cambia la URL, la contraseña no se reenvía al nuevo
+        // destino (hay que volver a introducirla) y la huella deja de valer.
+        if (url !== old.url) rmSync(passwordPath(old.id), { force: true })
         current.profiles[idx] = { id: old.id, name, url, apiVersion, tlsFingerprint: url === old.url ? old.tlsFingerprint : null }
       }
       persist()

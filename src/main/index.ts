@@ -13,7 +13,8 @@ import { fetchCertInfo } from './pihole/tls'
 import { PiholeService } from './service'
 import { createSettingsStore } from './settings'
 
-const RENDERER_URL = process.env['ELECTRON_RENDERER_URL']
+// El dev server solo cuenta fuera del binario empaquetado.
+const RENDERER_URL = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL']
 const RENDERER_FILE = pathToFileURL(join(__dirname, '../renderer/index.html')).href
 
 /** Solo el documento propio de la app puede usar el IPC (dev server en desarrollo, index.html empaquetado). */
@@ -96,6 +97,7 @@ void app.whenReady().then(() => {
     // Versión (v5/v6), certificado con huella fijada y barrido de la LAN (solo al pulsar "Detectar").
     detectVersion: (url, o) => detectVersion(url, o),
     getFetch: pinnedMgr.getFetch,
+    onProfileRemoved: pinnedMgr.forget,
     fetchCertInfo: (url) => fetchCertInfo(url),
     discover: (signal) => discoverPiholes({
       signal,
