@@ -18,6 +18,8 @@ interface Mock {
   emptyOnUnauth: boolean
   /** getAllQueries sin auth responde `{data:[]}` en vez de `[]` */
   dataEmptyOnUnauth: boolean
+  /** respuesta de api_db.php?network (undefined = 404, como un Pi-hole sin base de datos) */
+  network?: unknown
   requests: string[]
   close: () => Promise<void>
 }
@@ -34,6 +36,11 @@ async function startMock(): Promise<Mock> {
     const send = (body: unknown, status = 200): void => {
       res.writeHead(status, { 'content-type': 'application/json' })
       res.end(JSON.stringify(body))
+    }
+    if (u.pathname === '/admin/api_db.php' && q.has('network')) {
+      if (m.network === undefined) return send({ error: 'nf' }, 404)
+      // sin token correcto v5 devuelve el objeto vacío (`[]` en JSON)
+      return send(m.requireAuth && q.get('auth') !== TOKEN ? [] : m.network)
     }
     if (u.pathname !== '/admin/api.php') return send({ error: 'nf' }, 404)
     if (q.has('version')) return send({ version: 5 })
@@ -232,6 +239,39 @@ describe('PiholeV5Client: datos', () => {
       { ip: '192.168.1.6', name: null, total: 70, blocked: 0 },
       { ip: '192.168.1.5', name: 'laptop', total: 40, blocked: 8 },
     ])
+  })
+  const NETWORK = {
+    network: [
+      // forma real de api_db.php?network (AdminLTE v5): ip[] y name[] paralelos, tiempos en segundos
+      { id: 1, hwaddr: 'AA:BB:CC:DD:EE:01', interface: 'eth0', firstSeen: 1_700_000_000, lastQuery: 1_700_100_000, numQueries: 321, macVendor: 'Dell Inc.',
+        ip: ['192.168.1.5', 'fd00::5'], name: ['laptop', ''] },
+      { id: 2, hwaddr: 'ip-192.168.1.6', interface: 'eth0', firstSeen: 1_700_000_100, lastQuery: 0, numQueries: '7', macVendor: null, ip: ['192.168.1.6'], name: [''] },
+      { id: 3, hwaddr: 'aa:bb:cc:dd:ee:03', ip: [], name: [] },
+      'basura',
+    ],
+  }
+  it('clients: enriquece con la tabla de red (api_db.php?network) cruzando por IP', async () => {
+    mock.network = NETWORK
+    expect(await make().clients(10)).toEqual([
+      { ip: '192.168.1.6', name: null, total: 70, blocked: 0, mac: null, vendor: null, ips: ['192.168.1.6'], iface: 'eth0', firstSeen: 1_700_000_100_000, lastQuery: null, numQueries: 7 },
+      { ip: '192.168.1.5', name: 'laptop', total: 40, blocked: 8, mac: 'aa:bb:cc:dd:ee:01', vendor: 'Dell Inc.', ips: ['192.168.1.5', 'fd00::5'], iface: 'eth0', firstSeen: 1_700_000_000_000, lastQuery: 1_700_100_000_000, numQueries: 321 },
+    ])
+  })
+  it('clients: sin tabla de red (404), con respuesta rara o sin auth, el ranking sale sin campos extra', async () => {
+    for (const net of [undefined, [], 'x', { network: 'no' }, { network: null }]) {
+      mock.network = net
+      const list = await make().clients(10)
+      expect(list.map((c) => c.ip)).toEqual(['192.168.1.6', '192.168.1.5'])
+      expect(list.every((c) => !('mac' in c))).toBe(true)
+    }
+    expect(mock.requests.some((r) => r.includes('network'))).toBe(true)
+  })
+  it('clients: pide hasta 100 y no manda la contraseña a la tabla de red salvo como token', async () => {
+    mock.network = NETWORK
+    await make().clients(5000)
+    expect(mock.requests.some((r) => r.includes('getQuerySources=100'))).toBe(true)
+    expect(mock.requests.some((r) => r.includes('network') && r.includes(`auth=${TOKEN}`))).toBe(true)
+    expect(mock.requests.some((r) => r.includes(PASSWORD))).toBe(false)
   })
   it('listNames vacío y logout no-op', async () => {
     const c = make()

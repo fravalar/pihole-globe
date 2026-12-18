@@ -18,6 +18,9 @@ import { networkError, outcomeOf, PiholeError, type PiholeQuery } from './client
  *  - ?topItems=N                      -> {top_queries:{dominio:n}, top_ads:{dominio:n}}
  *  - ?getQuerySources=N               -> {top_sources:{"host|ip":n}}
  *  - ?topClientsBlocked=N             -> {top_sources_blocked:{"host|ip":n}}
+ *  - api_db.php?network               -> {network:[{id,hwaddr,interface,firstSeen,lastQuery,numQueries,macVendor,ip:[..],name:[..]}]}
+ *                                        tabla de red de FTL; EXIGE auth (sin ella el objeto llega vacío). Fuente:
+ *                                        api_db.php de pi-hole/AdminLTE (rama v5). Los tiempos son segundos epoch.
  *
  * Autenticación: token = sha256(sha256(contraseña UTF-8)) en hex minúsculas, calculado aquí y enviado como
  * parámetro `auth` SOLO si hay contraseña. v5 no usa sesión ni cabeceras. Como el token viaja en la URL, la URL
@@ -29,6 +32,9 @@ import { networkError, outcomeOf, PiholeError, type PiholeQuery } from './client
  *  - La columna "cliente" de getAllQueries puede ser IP o hostname según la configuración de Pi-hole
  *    (`API_QUERY_LOG_SHOW`/resolución): si no es una IP, el hostname se usa como `client` y `clientName`,
  *    porque v5 no entrega la IP en ese caso.
+ *  - Datos de dispositivo (mac, fabricante, IPs de la misma MAC, interfaz, firstSeen, lastQuery, numQueries): solo
+ *    salen si `api_db.php?network` responde (hace falta contraseña y que FTL tenga la base de datos activa). Si no,
+ *    esos campos quedan sin definir y el ranking sigue siendo el de `getQuerySources` (ip, nombre, total, bloqueadas).
  *  - Los estados enteros se traducen a las cadenas estándar de v6 para reutilizar `outcomeOf` y `categorize`.
  */
 
@@ -52,6 +58,20 @@ export function v5Token(password: string): string {
 
 type Json = Record<string, unknown>
 type Params = Record<string, string | number | undefined>
+
+const MAC_RE = /^[0-9a-f]{2}(?::[0-9a-f]{2}){5}$/i
+const MAX_CLIENTS = 100
+
+interface V5Device {
+  name: string | null
+  mac: string | null
+  vendor: string | null
+  ips: string[]
+  iface: string | null
+  firstSeen: number | null
+  lastQuery: number | null
+  numQueries: number | null
+}
 
 function isObj(v: unknown): v is Json {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -125,6 +145,7 @@ export class PiholeV5Client implements PiholeApi {
   private readonly seen = new Map<string, Seen>()
   /** la auth se ha comprobado con un endpoint que distingue (topItems) desde el último fallo */
   private authOk = false
+  private devicesCache: { at: number; byIp: Map<string, V5Device> } | null = null
 
   constructor(opts: PiholeApiOptions) {
     const url = new URL(opts.baseUrl)
@@ -144,8 +165,8 @@ export class PiholeV5Client implements PiholeApi {
    * GET /admin/api.php con los parámetros dados (+ `auth` si hay contraseña). Devuelve el JSON, o `null` si la
    * respuesta no es JSON. 401/403 -> auth-failed. Nunca registra ni propaga la URL.
    */
-  private async get(params: Params): Promise<unknown> {
-    const url = new URL('/admin/api.php', this.base)
+  private async get(params: Params, script = 'api.php'): Promise<unknown> {
+    const url = new URL(`/admin/${script}`, this.base)
     if (url.origin !== this.base.origin) throw new PiholeError('error', 'Destino no permitido')
     for (const [k, v] of Object.entries(params)) if (v !== undefined) url.searchParams.set(k, String(v))
     const password = await this.getPassword()
@@ -306,15 +327,17 @@ export class PiholeV5Client implements PiholeApi {
   /**
    * Ranking de clientes con `getQuerySources` (totales) y `topClientsBlocked` (bloqueadas), cruzados por IP.
    * Si el segundo falla (no auth), los bloqueados quedan en 0; la falta de credenciales sí se propaga.
+   * Se enriquece con la tabla de red (`api_db.php?network`) cuando está disponible; si no, solo ip/nombre/totales.
    */
   async clients(limit: number): Promise<ClientStat[]> {
-    const n = Math.max(1, Math.floor(limit))
-    const [all, blocked] = await Promise.all([
+    const n = Math.min(MAX_CLIENTS, Math.max(1, Math.floor(limit)))
+    const [all, blocked, devices] = await Promise.all([
       this.get({ getQuerySources: n }),
-      this.get({ topClientsBlocked: Math.max(n, 50) }).catch((e: unknown) => {
+      this.get({ topClientsBlocked: MAX_CLIENTS }).catch((e: unknown) => {
         if (e instanceof PiholeError && e.kind === 'auth-failed') throw e
         return null
       }),
+      this.devices(),
     ])
     if (!isObj(all)) throw all === null ? new PiholeError('error', 'Respuesta inesperada del Pi-hole (¿es v5?)') : this.authFailed()
     this.authOk = true
@@ -323,12 +346,68 @@ export class PiholeV5Client implements PiholeApi {
     for (const [k, c] of Object.entries(bsrc)) blockedByIp.set(splitSource(k).ip, nz(c))
     const src = isObj(all['top_sources']) ? all['top_sources'] : {}
     return Object.entries(src)
-      .map(([k, c]) => {
+      .map(([k, c]): ClientStat => {
         const s = splitSource(k)
-        return { ip: s.ip, name: s.name, total: nz(c), blocked: blockedByIp.get(s.ip) ?? 0 }
+        const d = devices.get(s.ip)
+        const stat: ClientStat = { ip: s.ip, name: s.name ?? d?.name ?? null, total: nz(c), blocked: blockedByIp.get(s.ip) ?? 0 }
+        if (!d) return stat
+        return {
+          ...stat,
+          mac: d.mac, vendor: d.vendor, ips: d.ips.includes(s.ip) ? d.ips : [s.ip, ...d.ips], iface: d.iface,
+          firstSeen: d.firstSeen, lastQuery: d.lastQuery, numQueries: d.numQueries,
+        }
       })
       .sort((a, b) => b.total - a.total)
       .slice(0, n)
+  }
+
+  /**
+   * IP -> dispositivo desde `api_db.php?network`, con caché de 60 s. Es solo un enriquecimiento: cualquier fallo
+   * (sin auth, base de datos desactivada, respuesta rara) deja lo último conocido, nunca rompe el ranking.
+   */
+  private async devices(): Promise<Map<string, V5Device>> {
+    const now = Date.now()
+    if (this.devicesCache && now - this.devicesCache.at < 60_000) return this.devicesCache.byIp
+    const byIp = new Map<string, V5Device>(this.devicesCache?.byIp ?? [])
+    try {
+      const body = await this.get({ network: '' }, 'api_db.php')
+      const list = isObj(body) && Array.isArray(body['network']) ? (body['network'] as unknown[]) : []
+      for (const raw of list) {
+        if (!isObj(raw)) continue
+        const ipsRaw = Array.isArray(raw['ip']) ? (raw['ip'] as unknown[]) : []
+        const namesRaw = Array.isArray(raw['name']) ? (raw['name'] as unknown[]) : []
+        const ips: string[] = []
+        const names = new Map<string, string>()
+        ipsRaw.forEach((v, i) => {
+          const ip = str(v)
+          if (!ip || ips.includes(ip)) return
+          ips.push(ip)
+          const name = str(namesRaw[i])
+          if (name && name !== ip) names.set(ip, name)
+        })
+        if (ips.length === 0) continue
+        const hw = str(raw['hwaddr'])
+        const sec = (v: unknown): number | null => { const t = num(v); return t !== null && t > 0 ? Math.round(t * 1000) : null }
+        const shared = names.values().next().value ?? null
+        for (const ip of ips) {
+          byIp.set(ip, {
+            name: names.get(ip) ?? shared,
+            // sin MAC real FTL guarda un marcador ("ip-<dirección>"): no es una MAC
+            mac: hw && MAC_RE.test(hw) ? hw.toLowerCase() : null,
+            vendor: str(raw['macVendor']),
+            ips,
+            iface: str(raw['interface']),
+            firstSeen: sec(raw['firstSeen']),
+            lastQuery: sec(raw['lastQuery']),
+            numQueries: num(raw['numQueries']),
+          })
+        }
+      }
+    } catch {
+      this.logFn('no se pudo leer la tabla de red (v5)')
+    }
+    this.devicesCache = { at: now, byIp }
+    return byIp
   }
 
   /** v5 no tiene sesión: nada que cerrar. */

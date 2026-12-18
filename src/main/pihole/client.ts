@@ -13,7 +13,8 @@ import type { PiholeApi, PiholeApiOptions } from './api'
  *  - GET    /api/stats/summary
  *  - GET    /api/stats/top_domains    ?blocked&count
  *  - GET    /api/stats/top_clients    ?blocked&count
- *  - GET    /api/network/devices      nombres de host de los clientes
+ *  - GET    /api/network/devices      dispositivos: hwaddr, macVendor, interface, firstSeen, lastQuery, numQueries
+ *                                     e ips[] {ip,name,...} (campos según network.yaml de la especificación OpenAPI)
  *  - GET    /api/lists                id -> dirección de la lista Gravity
  *  - GET    /api/history              actividad en el tiempo (opcional)
  *
@@ -42,6 +43,27 @@ export interface PiholeQuery {
   listId: number | null
 }
 
+/** Lo que /api/network/devices sabe de un dispositivo (misma MAC), indexado por cada una de sus IPs. */
+export interface DeviceInfo {
+  name: string | null
+  mac: string | null
+  vendor: string | null
+  ips: string[]
+  iface: string | null
+  /** ms desde epoch */
+  firstSeen: number | null
+  /** ms desde epoch */
+  lastQuery: number | null
+  numQueries: number | null
+}
+
+/** Tope de clientes que se piden al Pi-hole (la UI pide hasta 100). */
+const MAX_CLIENTS = 100
+/** Dispositivos que se leen de la tabla de red: holgura sobre MAX_CLIENTS porque varias IPs comparten dispositivo. */
+const MAX_DEVICES = 300
+const MAX_ADDRESSES = 8
+const MAC_RE = /^[0-9a-f]{2}(?::[0-9a-f]{2}){5}$/i
+
 export interface HistoryPoint {
   /** ms desde epoch */
   time: number
@@ -51,7 +73,7 @@ export interface HistoryPoint {
   forwarded: number
 }
 
-/** p. ej. baseUrl http://192.168.1.33:8082 (solo http/https); la contraseña se pide en cada login. */
+/** p. ej. baseUrl http://pihole.lan:8080 (solo http/https); la contraseña se pide en cada login. */
 export type PiholeClientOptions = PiholeApiOptions
 
 /** Estados que Pi-hole cuenta como bloqueados. Ver mapeo en `outcomeOf`. */
@@ -135,7 +157,7 @@ export class PiholeClient implements PiholeApi {
   /** UN solo sid reutilizado. null = sin sesión; '' = Pi-hole sin contraseña (no hace falta sid). */
   private sid: string | null = null
   private loginInFlight: Promise<void> | null = null
-  private devicesCache: { at: number; names: Map<string, string> } | null = null
+  private devicesCache: { at: number; byIp: Map<string, DeviceInfo> } | null = null
   private listsCache: { at: number; names: Map<number, string> } | null = null
 
   constructor(opts: PiholeClientOptions) {
@@ -317,47 +339,62 @@ export class PiholeClient implements PiholeApi {
 
   /**
    * Ranking de clientes. `top_clients` sin `blocked` da el total por cliente y con `blocked=true`
-   * las bloqueadas; se cruzan por IP. Los nombres que falten se completan con /api/network/devices.
+   * las bloqueadas; se cruzan por IP. Cada IP se enriquece con su dispositivo de /api/network/devices
+   * (cruce por IP: un dispositivo con IPv4 e IPv6 reparte sus datos entre todas sus entradas).
+   * Sin ese endpoint, o con un campo ausente, los campos extra quedan sin definir: nada se inventa.
    */
   async clients(limit: number): Promise<ClientStat[]> {
+    const count = Math.min(MAX_CLIENTS, Math.max(1, Math.floor(limit)))
     const [all, blocked, devices] = await Promise.all([
-      this.get('/api/stats/top_clients', { blocked: false, count: limit }),
-      this.get('/api/stats/top_clients', { blocked: true, count: Math.max(limit, 50) }).catch(() => null),
-      this.deviceNames(),
+      this.get('/api/stats/top_clients', { blocked: false, count }),
+      this.get('/api/stats/top_clients', { blocked: true, count: MAX_CLIENTS }).catch(() => null),
+      this.devices(),
     ])
     const blockedByIp = new Map<string, number>()
     for (const c of clientList(blocked)) blockedByIp.set(c.ip, c.count)
-    return clientList(all).map((c) => ({
-      ip: c.ip,
-      name: c.name ?? devices.get(c.ip) ?? null,
-      total: c.count,
-      blocked: blockedByIp.get(c.ip) ?? 0,
-    }))
+    return clientList(all).map((c): ClientStat => {
+      const d = devices.get(c.ip)
+      const stat: ClientStat = { ip: c.ip, name: c.name ?? d?.name ?? null, total: c.count, blocked: blockedByIp.get(c.ip) ?? 0 }
+      if (!d) return stat
+      return {
+        ...stat,
+        mac: d.mac, vendor: d.vendor, ips: d.ips.includes(c.ip) ? d.ips : [c.ip, ...d.ips], iface: d.iface,
+        firstSeen: d.firstSeen, lastQuery: d.lastQuery, numQueries: d.numQueries,
+      }
+    })
   }
 
-  /** IP -> hostname, con caché de 60 s. Si falla, devuelve lo último conocido (o vacío). */
+  /** IP -> hostname, con la misma caché que `devices()`. */
   async deviceNames(): Promise<Map<string, string>> {
+    const names = new Map<string, string>()
+    for (const [ip, d] of await this.devices()) if (d.name) names.set(ip, d.name)
+    return names
+  }
+
+  /**
+   * IP -> dispositivo (todas las IPs de una misma MAC apuntan al mismo contenido), con caché de 60 s. Si falla,
+   * devuelve lo último conocido (o vacío). Defensivo: un campo con forma rara pasa a null, nunca lanza.
+   */
+  async devices(): Promise<Map<string, DeviceInfo>> {
     const now = Date.now()
-    if (this.devicesCache && now - this.devicesCache.at < 60_000) return this.devicesCache.names
-    const names = new Map<string, string>(this.devicesCache?.names ?? [])
+    if (this.devicesCache && now - this.devicesCache.at < 60_000) return this.devicesCache.byIp
+    const byIp = new Map<string, DeviceInfo>(this.devicesCache?.byIp ?? [])
     try {
-      const body = await this.get('/api/network/devices', { max_devices: 100, max_addresses: 4 })
-      const devices = isObj(body) && Array.isArray(body['devices']) ? (body['devices'] as unknown[]) : []
-      for (const dev of devices) {
-        if (!isObj(dev) || !Array.isArray(dev['ips'])) continue
-        for (const ipEntry of dev['ips'] as unknown[]) {
-          if (!isObj(ipEntry)) continue
-          const ip = str(ipEntry['ip'])
-          const name = str(ipEntry['name'])
-          if (ip && name) names.set(ip, name)
-        }
+      const body = await this.get('/api/network/devices', { max_devices: MAX_DEVICES, max_addresses: MAX_ADDRESSES })
+      const list = isObj(body) && Array.isArray(body['devices']) ? (body['devices'] as unknown[]) : []
+      for (const raw of list) {
+        const dev = parseDevice(raw)
+        if (!dev) continue
+        // sin nombre propio, la IP hereda el de otra dirección del mismo dispositivo (misma MAC)
+        const shared = dev.names.values().next().value ?? null
+        for (const ip of dev.ips) byIp.set(ip, { ...dev.info, name: dev.names.get(ip) ?? shared })
       }
     } catch (e) {
       if (e instanceof PiholeError && e.kind === 'auth-failed') throw e
       this.log('no se pudieron leer los dispositivos de red')
     }
-    this.devicesCache = { at: now, names }
-    return names
+    this.devicesCache = { at: now, byIp }
+    return byIp
   }
 
   /** id de lista -> dirección (URL) de la lista, con caché de 10 min. Tolerante a fallos. */
@@ -392,6 +429,39 @@ export class PiholeClient implements PiholeApi {
       if (t === null) return []
       return [{ time: Math.round(t * 1000), total: nz(h['total']), cached: nz(h['cached']), blocked: nz(h['blocked']), forwarded: nz(h['forwarded']) }]
     })
+  }
+}
+
+/** Un elemento de `devices[]`; null si no trae ninguna IP. Los timestamps de Pi-hole son segundos. */
+function parseDevice(raw: unknown): { ips: string[]; names: Map<string, string>; info: DeviceInfo } | null {
+  if (!isObj(raw) || !Array.isArray(raw['ips'])) return null
+  const ips: string[] = []
+  const names = new Map<string, string>()
+  for (const entry of raw['ips'] as unknown[]) {
+    if (!isObj(entry)) continue
+    const ip = str(entry['ip'])
+    if (!ip || ips.includes(ip)) continue
+    ips.push(ip)
+    const name = str(entry['name'])
+    if (name && name !== ip) names.set(ip, name)
+  }
+  if (ips.length === 0) return null
+  const hw = str(raw['hwaddr'])
+  const sec = (v: unknown): number | null => { const n = num(v); return n !== null && n > 0 ? Math.round(n * 1000) : null }
+  return {
+    ips,
+    names,
+    info: {
+      name: null,
+      // sin MAC real FTL guarda un marcador ("ip-<dirección>"): no es una MAC, se descarta
+      mac: hw && MAC_RE.test(hw) ? hw.toLowerCase() : null,
+      vendor: str(raw['macVendor']),
+      ips,
+      iface: str(raw['interface']),
+      firstSeen: sec(raw['firstSeen']),
+      lastQuery: sec(raw['lastQuery']),
+      numQueries: num(raw['numQueries']),
+    },
   }
 }
 
