@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest'
+import en from './en'
+import es from './es'
+
+/** Todas las claves anidadas como `a.b.c`. */
+function keys(o: object, prefix = ''): string[] {
+  return Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' && v !== null ? keys(v, `${prefix}${k}.`) : [`${prefix}${k}`]))
+}
+
+/** Marcadores `{nombre}` de un texto. */
+const params = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',')
+
+function flat(o: object, prefix = ''): Record<string, string> {
+  return Object.fromEntries(Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' && v !== null ? Object.entries(flat(v, `${prefix}${k}.`)) : [[`${prefix}${k}`, String(v)]])))
+}
+
+describe('i18n es/en', () => {
+  it('tienen exactamente las mismas claves', () => {
+    expect(keys(en).sort()).toEqual(keys(es).sort())
+  })
+  it('usan los mismos marcadores {param} en cada clave', () => {
+    const a = flat(es)
+    const b = flat(en)
+    for (const k of Object.keys(a)) expect(params(b[k] ?? ''), k).toBe(params(a[k]!))
+  })
+  it('no usan "|" (vue-i18n lo trata como pluralización)', () => {
+    for (const v of [...Object.values(flat(es)), ...Object.values(flat(en))]) expect(v).not.toContain('|')
+  })
+})

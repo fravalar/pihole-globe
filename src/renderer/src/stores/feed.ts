@@ -1,7 +1,7 @@
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { DEFAULT_SETTINGS } from '../../../shared/types'
-import type { AppSettings, CategoryId, ClientStat, ConnectionState, FeedEvent, FeedSource, PreloadApi, Sev, Summary, TopDomain } from '../../../shared/types'
+import type { AppSettings, CategoryId, ClientStat, ConnectionState, DiscoveredPihole, FeedEvent, FeedSource, PiholeProfile, PreloadApi, Sev, Summary, TestResult, TopDomain } from '../../../shared/types'
 import { emptyBin, isSpike, pushWindow, SEV_WEIGHT, threatLevel, threatScore, type Bin } from './stats'
 
 /** Lo que la interfaz necesita del exterior (ver feed/index.ts). */
@@ -12,7 +12,7 @@ export const SERIES_LEN = 60
 const COUNTRY_SERIES = 30
 const POLL_MS = 3000
 const CATS: CategoryId[] = ['ads', 'tracking', 'malware', 'telemetry', 'other']
-const ERRORS: ConnectionState[] = ['auth-failed', 'unreachable', 'error']
+const ERRORS: ConnectionState[] = ['auth-failed', 'unreachable', 'cert-untrusted', 'error']
 
 /** Acumulado por país mientras la app está abierta (alimenta el CountryDrawer). */
 interface CountryAcc {
@@ -42,7 +42,8 @@ export const useFeedStore = defineStore('feed', () => {
   // conexión y ajustes
   const conn = ref<ConnectionState>('connecting')
   const loaded = ref(false)
-  const settings = ref<AppSettings>({ ...DEFAULT_SETTINGS, home: { ...DEFAULT_SETTINGS.home } })
+  const settings = ref<AppSettings>({ ...DEFAULT_SETTINGS, home: { ...DEFAULT_SETTINGS.home }, profiles: DEFAULT_SETTINGS.profiles.map((p) => ({ ...p })) })
+  /** ¿el perfil activo tiene contraseña guardada? */
   const hasPassword = ref(false)
   const settingsOpen = ref(false)
 
@@ -90,6 +91,8 @@ export const useFeedStore = defineStore('feed', () => {
   // derivados
   const isError = computed(() => ERRORS.includes(conn.value))
   const geoEnabled = computed(() => settings.value.geoEnabled)
+  /** perfil con el que se conecta ahora */
+  const activeProfile = computed<PiholeProfile>(() => settings.value.profiles.find((p) => p.id === settings.value.activeProfileId) ?? settings.value.profiles[0]!)
   const hasFilter = computed(() => !!(filter.client || filter.category || filter.cc))
   const phase = computed<Phase>(() => {
     if (!loaded.value) return isError.value ? 'error' : 'loading'
@@ -218,21 +221,23 @@ export const useFeedStore = defineStore('feed', () => {
   /** El contenedor del globo registra aquí su `pushEvent`. */
   function setGlobeSink(fn: ((e: FeedEvent) => void) | undefined) { sink = fn }
 
-  async function testConnection(): Promise<ConnectionState> {
-    if (!bridge) return 'error'
+  async function testProfile(): Promise<TestResult> {
+    if (!bridge) return { state: 'error', version: null, cert: null }
     conn.value = 'connecting'
+    let r: TestResult
     try {
-      conn.value = await bridge.api.testConnection()
+      r = await bridge.api.testProfile()
     } catch {
-      conn.value = 'error'
+      r = { state: 'error', version: null, cert: null }
     }
-    if (conn.value === 'ok') void refresh()
-    return conn.value
+    conn.value = r.state
+    if (r.state === 'ok') void refresh()
+    return r
   }
 
   function retry() {
     failures = 0
-    return testConnection()
+    return testProfile()
   }
 
   async function saveSettings(patch: Partial<AppSettings>) {
@@ -240,11 +245,85 @@ export const useFeedStore = defineStore('feed', () => {
     settings.value = await bridge.api.setSettings(patch)
   }
 
-  async function savePassword(pw: string) {
+  async function refreshHasPassword() {
     if (!bridge) return
-    await bridge.api.setPassword(pw)
-    hasPassword.value = pw.length > 0
+    try { hasPassword.value = await bridge.api.hasPassword() } catch { hasPassword.value = false }
   }
+
+  /** Contraseña de un perfil (omitido = activo); solo escritura. */
+  async function savePassword(pw: string, profileId?: string) {
+    if (!bridge) return
+    await bridge.api.setPassword(pw, profileId)
+    if (profileId === undefined || profileId === settings.value.activeProfileId) hasPassword.value = pw.length > 0
+  }
+
+  /** Vacía los datos de la sesión: al cambiar de Pi-hole no deben mezclarse con los del anterior. */
+  function resetSession() {
+    liveBuf = []
+    live.value = []
+    dirty = false
+    events.value = 0
+    qps.value = Array(SERIES_LEN).fill(0)
+    for (const c of CATS) catCounts[c] = 0
+    sevCounts.value = [0, 0, 0, 0]
+    spike.value = false
+    threat.value = { score: 0, level: 1 }
+    cur = emptyBin()
+    bins.length = 0
+    countries.clear()
+    countryTick.value++
+    summary.value = null
+    topBlocked.value = []
+    topAllowed.value = []
+    clients.value = []
+    filter.client = filter.category = filter.cc = null
+    selected.value = null
+    loaded.value = false
+    failures = 0
+    conn.value = 'connecting'
+    void refresh()
+  }
+
+  /** Crea (sin `id`) o actualiza un perfil; devuelve el id del perfil guardado. */
+  async function saveProfile(input: Parameters<PreloadApi['saveProfile']>[0]): Promise<string | null> {
+    if (!bridge) return null
+    const before = settings.value
+    const prev = before.profiles.find((p) => p.id === before.activeProfileId)
+    const after = await bridge.api.saveProfile(input)
+    settings.value = after
+    const known = new Set(before.profiles.map((p) => p.id))
+    const id = input.id ?? after.profiles.find((p) => !known.has(p.id))?.id ?? null
+    // Si se edita el perfil activo y cambia a dónde conecta, lo mostrado deja de ser válido.
+    const now = after.profiles.find((p) => p.id === after.activeProfileId)
+    if (id === after.activeProfileId && prev && now && (prev.url !== now.url || prev.apiVersion !== now.apiVersion)) resetSession()
+    return id
+  }
+
+  async function selectProfile(id: string) {
+    if (!bridge || id === settings.value.activeProfileId) return
+    settings.value = await bridge.api.selectProfile(id)
+    resetSession()
+    await refreshHasPassword()
+  }
+
+  async function removeProfile(id: string) {
+    if (!bridge) return
+    const wasActive = id === settings.value.activeProfileId
+    settings.value = await bridge.api.removeProfile(id)
+    if (wasActive) {
+      resetSession()
+      await refreshHasPassword()
+    }
+  }
+
+  /** El usuario confía en el certificado mostrado: main solo lo acepta si es el que presenta el servidor ahora. */
+  async function trustCert(profileId: string, fingerprint: string) {
+    if (!bridge) return
+    settings.value = await bridge.api.trustCert(profileId, fingerprint)
+  }
+
+  const discover = (): Promise<DiscoveredPihole[]> => (bridge ? bridge.api.discover() : Promise.resolve([]))
+  const cancelDiscover = (): Promise<void> => (bridge ? bridge.api.cancelDiscover() : Promise.resolve())
 
   // acciones de selección
   const toggleClient = (ip: string) => { filter.client = filter.client === ip ? null : ip }
@@ -271,8 +350,9 @@ export const useFeedStore = defineStore('feed', () => {
   return {
     conn, loaded, settings, hasPassword, settingsOpen, paused, speed, rotate,
     summary, topBlocked, topAllowed, clients, live, events, qps, catCounts, sevCounts, spike, threat,
-    filter, selected, isError, geoEnabled, hasFilter, phase, filteredLive, qpsNow, country,
-    attach, detach, setGlobeSink, testConnection, retry, refresh, saveSettings, savePassword,
+    filter, selected, isError, geoEnabled, activeProfile, hasFilter, phase, filteredLive, qpsNow, country,
+    attach, detach, setGlobeSink, testProfile, retry, refresh, saveSettings, savePassword,
+    saveProfile, selectProfile, removeProfile, trustCert, discover, cancelDiscover,
     toggleClient, toggleCategory, pickCountry, openEvent, closeDrawer, clearFilters,
     // solo para pruebas
     _tick: tick, _flush: flush,

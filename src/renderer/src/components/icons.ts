@@ -31,4 +31,7 @@ export const ICONS: Record<string, string[]> = {
   home: ['M3 11l9-7 9 7', 'M5 10v10h14V10'],
   lock: ['M5 11h14v10H5z', 'M8 11V8a4 4 0 0 1 8 0v3', 'M12 15v2'],
   send: ['M3 11l18-8-8 18-2-8z'],
+  plus: ['M12 5v14', 'M5 12h14'],
+  search: ['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z', 'M20 20l-4-4'],
+  trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13', 'M10 11v6', 'M14 11v6'],
 }

@@ -28,7 +28,7 @@ const cells = computed(() => [
   { key: 'cache', icon: 'cached', color: '', value: int(s.value?.cached ?? 0, locale.value), sub: t('kpi.cacheSub', { p: pct(cachePct.value) }), sk: 'w-24' },
 ])
 
-const connKey = computed(() => ({ idle: 'idle', connecting: 'connecting', ok: 'ok', 'auth-failed': 'authFailed', unreachable: 'unreachable', error: 'error' })[store.conn])
+const connKey = computed(() => ({ idle: 'idle', connecting: 'connecting', ok: 'ok', 'auth-failed': 'authFailed', unreachable: 'unreachable', 'cert-untrusted': 'certUntrusted', error: 'error' })[store.conn])
 const connIcon = computed(() => (store.conn === 'ok' ? 'pulse' : store.isError ? 'alert' : 'refresh'))
 </script>
 
