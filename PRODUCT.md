@@ -10,8 +10,8 @@ Operate (el usuario monitoriza), con acabado de portfolio. Se deja encendida en 
 Igual que el playground three.js del portfolio (`P:\Personales\portfolio\src\playground\threejs\cyber`): fondo casi negro `#0b0b0d`, tinta crema, acento naranja-rojo, Bebas Neue para cifras y JetBrains Mono para datos, globo de puntos con resplandor. No proponer otro mundo visual.
 
 ## Datos
-- Origen: API v6 de Pi-hole en `http://192.168.1.33:8082` (Umbrel). Solo lectura (auth + GET).
-- Pi-hole no da país: el origen de cada arco es el país de la IP del dominio consultado (resolución DNS aparte + DB-IP Lite offline). El destino es la casa del usuario (España por defecto).
+- Origen: el Pi-hole que el usuario configure (v6 por `/api/*`, v5 por `/admin/api.php`; nada fijo en el código: el primer arranque no trae URL y queda en estado `idle` hasta configurarlo). Solo lectura (auth + GET).
+- Pi-hole no da país: el origen de cada arco es el país de la IP del dominio consultado (resolución DNS aparte + DB-IP Lite offline). El destino es la casa del usuario: se deduce al primer arranque de la zona horaria/locale del sistema y se puede cambiar en ajustes.
 
 ## Semántica de color
 Bloquear = la defensa funcionó. Arcos por categoría; anillo menta = bloqueada, neutro = permitida; el rojo-naranja solo para lo grave (malware/phishing, picos anómalos).

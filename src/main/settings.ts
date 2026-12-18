@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { join } from 'node:path'
 import type { ApiVersionSetting, AppSettings, PiholeProfile } from '@shared/types'
 import { DEFAULT_SETTINGS, MAX_PROFILES } from '../shared/types'
+import { systemHome, type Home } from './geo/home'
 import { normalizeFingerprint as normalizeFp } from './pihole/tls'
 
 /** Subconjunto de `safeStorage` de Electron que necesitamos (inyectable para tests). */
@@ -44,6 +45,11 @@ export function validatePiholeUrl(value: unknown): string {
   if (url.username || url.password) throw new SettingsError('La URL no puede llevar usuario ni contraseña')
   if (!url.hostname) throw new SettingsError('La URL no tiene host')
   return url.origin
+}
+
+/** Perfil sin configurar (primer arranque): url vacía. Es el único caso en que `url` puede ser ''. */
+export function isUnconfiguredUrl(value: unknown): boolean {
+  return value === ''
 }
 
 /** Huella SHA-256 de un certificado (64 hex en minúsculas) o null. Acepta cualquier valor: el renderer no es de confianza. */
@@ -96,7 +102,8 @@ export function validateProfile(value: unknown): PiholeProfile {
   return {
     id: validateProfileId(p['id']),
     name: validateName(p['name']),
-    url: validatePiholeUrl(p['url']),
+    // url vacía solo en el perfil de fábrica ('default') aún sin configurar; cualquier otra debe ser válida
+    url: p['id'] === DEFAULT_PROFILE_ID && isUnconfiguredUrl(p['url']) ? '' : validatePiholeUrl(p['url']),
     apiVersion: validateApiVersion(p['apiVersion']),
     tlsFingerprint: validateFingerprint(p['tlsFingerprint']),
   }
@@ -202,7 +209,12 @@ export interface SettingsStore {
   hasPassword(profileId?: string): boolean
 }
 
-export function createSettingsStore(opts: { dir: string; cipher: SecretCipher }): SettingsStore {
+export function createSettingsStore(opts: {
+  dir: string
+  cipher: SecretCipher
+  /** casa inicial cuando no hay una guardada; por defecto se deduce de la zona horaria/locale del SO */
+  home?: () => Home
+}): SettingsStore {
   const settingsPath = join(opts.dir, SETTINGS_FILE)
   const legacyPasswordPath = join(opts.dir, LEGACY_PASSWORD_FILE)
 
@@ -242,7 +254,9 @@ export function createSettingsStore(opts: { dir: string; cipher: SecretCipher })
     }
     const obj: Record<string, unknown> = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
 
+    // Sin casa guardada, se deduce del sistema; una casa ya guardada (valida) la pisa en el parche de abajo.
     let next = defaultSettings()
+    next.home = (opts.home ?? systemHome)()
     try {
       next = applySettingsPatch(next, obj)
     } catch {
@@ -303,8 +317,10 @@ export function createSettingsStore(opts: { dir: string; cipher: SecretCipher })
       if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new SettingsError('Perfil no válido')
       const i = input as ProfileInput
       const name = validateName(i.name)
-      const url = validatePiholeUrl(i.url)
       const apiVersion = validateApiVersion(i.apiVersion ?? 'auto')
+      // Un perfil nuevo siempre lleva URL válida; uno existente aún sin configurar puede seguir sin ella (p. ej. renombrarlo).
+      const existing = i.id === undefined ? undefined : current.profiles.find((p) => p.id === i.id)
+      const url = existing && isUnconfiguredUrl(existing.url) && isUnconfiguredUrl(i.url) ? '' : validatePiholeUrl(i.url)
       if (i.id === undefined) {
         if (current.profiles.length >= MAX_PROFILES) throw new SettingsError(`Máximo ${MAX_PROFILES} perfiles`)
         current.profiles.push({ id: newId(), name, url, apiVersion, tlsFingerprint: null })
@@ -313,7 +329,8 @@ export function createSettingsStore(opts: { dir: string; cipher: SecretCipher })
         const idx = current.profiles.indexOf(old)
         // Huella y contraseña valen para un servidor concreto: si cambia la URL, la contraseña no se reenvía al nuevo
         // destino (hay que volver a introducirla) y la huella deja de valer.
-        if (url !== old.url) rmSync(passwordPath(old.id), { force: true })
+        // (con la URL antigua vacía la contraseña aún no estaba ligada a ningún servidor: se conserva)
+        if (url !== old.url && !isUnconfiguredUrl(old.url)) rmSync(passwordPath(old.id), { force: true })
         current.profiles[idx] = { id: old.id, name, url, apiVersion, tlsFingerprint: url === old.url ? old.tlsFingerprint : null }
       }
       persist()

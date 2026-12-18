@@ -100,11 +100,11 @@ const DEVICES: Device[] = [
 
 interface Client { ip: string; name: string | null; w: number; bias: Bias; dev: Device }
 /** Una entrada por IP; en un dispositivo con IPv6 el tráfico se reparte 75 % IPv4 / 25 % IPv6 entre sus direcciones. */
-const CLIENTS: Client[] = DEVICES.flatMap((dev) => dev.ips.map((ip, i) => ({
+const CLIENTS: Client[] = /* @__PURE__ */ DEVICES.flatMap((dev) => dev.ips.map((ip, i) => ({
   ip, name: dev.name, w: dev.ips.length > 1 ? dev.w * (i === 0 ? 0.75 : 0.25 / (dev.ips.length - 1)) : dev.w, bias: dev.bias, dev,
 })))
 /** Los que pueden generar consultas ahora. */
-const ACTIVE_CLIENTS = CLIENTS.filter((c) => c.w > 0)
+const ACTIVE_CLIENTS = /* @__PURE__ */ CLIENTS.filter((c) => c.w > 0)
 
 const QTYPES: [string, number][] = [['A', 60], ['AAAA', 22], ['HTTPS', 12], ['PTR', 3], ['SRV', 1], ['TXT', 2]]
 

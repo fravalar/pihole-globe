@@ -14,6 +14,8 @@ export default defineConfig({
   },
   renderer: {
     resolve: { alias: { '@shared': shared, '@': resolve(__dirname, 'src/renderer/src') } },
+    // En Electron nunca hay modo demo: el MockFeed se descarta del bundle (ver renderer/src/feed/index.ts).
+    define: { __PIHOLE_DEMO__: 'false' },
     plugins: [vue(), tailwindcss()],
   },
 })

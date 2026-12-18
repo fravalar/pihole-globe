@@ -170,12 +170,41 @@ describe('PiholeClient: estadísticas', () => {
     expect(mock.requests.some((r) => r.url.includes('blocked=true') && r.url.includes('count=5'))).toBe(true)
   })
 
-  it('clients cruza totales y bloqueadas, y completa nombres con /network/devices', async () => {
-    const list = await make().clients(10)
-    expect(list).toEqual([
-      { ip: '192.168.1.20', name: 'portatil.lan', total: 60, blocked: 10 },
-      { ip: '192.168.1.31', name: 'telefono.lan', total: 25, blocked: 0 },
-    ])
+  it('clients cruza totales y bloqueadas y enriquece con /network/devices (mismo dispositivo = mismos datos)', async () => {
+    const list = await make().clients(100)
+    expect(list).toHaveLength(13)
+    const by = (ip: string) => list.find((c) => c.ip === ip)!
+    expect(by('192.168.1.20')).toEqual({
+      ip: '192.168.1.20', name: 'portatil.lan', total: 60, blocked: 10,
+      mac: 'aa:bb:cc:00:00:20', vendor: 'Intel Corporate', ips: ['192.168.1.20'], iface: 'eth0',
+      firstSeen: expect.any(Number), lastQuery: expect.any(Number), numQueries: 9_120,
+    })
+    // IPv4 (sin nombre en el Pi-hole) e IPv6 del mismo teléfono: ambas con los datos de su dispositivo
+    const v4 = by('192.168.1.31')
+    const v6 = by('fd00::1f')
+    expect(v4).toMatchObject({ name: 'telefono.lan', mac: 'aa:bb:cc:00:00:31', vendor: 'Apple, Inc.', ips: ['192.168.1.31', 'fd00::1f'], numQueries: 4_310, blocked: 0 })
+    expect(v6).toMatchObject({ name: 'telefono.lan', mac: 'aa:bb:cc:00:00:31', ips: ['192.168.1.31', 'fd00::1f'], blocked: 2 })
+    // los timestamps de Pi-hole van en segundos: salen en ms
+    expect(v4.lastQuery!).toBeGreaterThan(Date.now() - 60_000)
+    expect(v4.firstSeen!).toBeLessThan(v4.lastQuery!)
+    // sin fabricante conocido (MAC aleatoria)
+    expect(by('192.168.1.43')).toMatchObject({ mac: '7a:2b:91:c4:08:e5', vendor: null })
+    // el nombre que Pi-hole pone igual a la IP no cuenta
+    expect(by('192.168.1.42')).toMatchObject({ name: null, vendor: 'Espressif Inc.' })
+    // inactivo desde hace días
+    expect(Date.now() - by('192.168.1.49').lastQuery!).toBeGreaterThan(3 * 86_400_000)
+  })
+
+  it('clients respeta el límite pedido y pide hasta 100 clientes y 300 dispositivos', async () => {
+    const c = make()
+    expect(await c.clients(3)).toHaveLength(3)
+    const big = make()
+    await big.clients(100)
+    expect(mock.requests.some((r) => r.url.startsWith('/api/stats/top_clients') && r.url.includes('count=100') && r.url.includes('blocked=false'))).toBe(true)
+    expect(mock.requests.some((r) => r.url.startsWith('/api/network/devices') && r.url.includes('max_devices=300'))).toBe(true)
+    // un límite desmesurado no pasa de 100 al Pi-hole
+    await make().clients(5000)
+    expect(mock.requests.filter((r) => r.url.includes('/top_clients')).every((r) => /count=(100|3)\b/.test(r.url))).toBe(true)
   })
 
   it('history', async () => {
@@ -206,5 +235,106 @@ describe('PiholeClient: la contraseña no se filtra', () => {
     expect(blob).not.toContain(PASSWORD)
     expect(blob).not.toContain(PASSWORD + 'x')
     expect(mock.requests.every((r) => !r.url.includes(PASSWORD))).toBe(true)
+  })
+})
+
+describe('PiholeClient: clientes con respuestas reales/raras de /api/network/devices', () => {
+  /** Forma real de la especificación (network.yaml) + casos raros que un Pi-hole puede devolver. */
+  const TOP = {
+    clients: [
+      { ip: '10.0.0.5', name: 'pc.lan', count: 90 },
+      { ip: '10.0.0.6', name: '', count: 40 },
+      { ip: '2001:db8::6', name: '', count: 10 },
+      { ip: '10.0.0.7', name: '10.0.0.7', count: 5 },
+      { ip: '10.0.0.8', name: 'sin-dispositivo', count: 2 },
+    ],
+    total_queries: 147, blocked_queries: 20, took: 0.01,
+  }
+  const DEVICES = {
+    devices: [
+      { id: 1, hwaddr: 'AA:BB:CC:DD:EE:01', interface: 'eth0', firstSeen: 1_700_000_000, lastQuery: 1_700_100_000, numQueries: 585_462,
+        macVendor: 'Digital Data Communications Asia Co.,Ltd',
+        ips: [{ ip: '10.0.0.5', name: 'pc.lan', lastSeen: 1_700_100_000, nameUpdated: 1_700_050_000 }] },
+      { id: 2, hwaddr: 'aa:bb:cc:dd:ee:02', interface: 'wlan0', firstSeen: 1_700_000_500, lastQuery: 1_700_100_500, numQueries: 1200, macVendor: null,
+        ips: [{ ip: '10.0.0.6', name: null, lastSeen: 1 }, { ip: '2001:db8::6', name: 'movil.lan', lastSeen: 2 }] },
+      // sin MAC real (marcador de FTL), campos con tipos raros, ips con basura
+      { id: 3, hwaddr: 'ip-10.0.0.7', interface: 5, firstSeen: 'ayer', lastQuery: 0, numQueries: '12', macVendor: '',
+        ips: [{ ip: '10.0.0.7' }, null, { name: 'sin-ip' }, 'texto'] },
+      // sin ips: se ignora; no es objeto: se ignora
+      { id: 4, hwaddr: 'aa:bb:cc:dd:ee:04', ips: [] },
+      'basura',
+      null,
+    ],
+    took: 0.01,
+  }
+
+  function fakeFetch(opts: { devices?: unknown | 'fail' } = {}): { f: typeof fetch; urls: string[] } {
+    const urls: string[] = []
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+    const f = (async (input: URL | string, init?: RequestInit) => {
+      const u = new URL(String(input))
+      urls.push(`${init?.method ?? 'GET'} ${u.pathname}${u.search}`)
+      if (u.pathname === '/api/auth') return json({ session: { valid: true, sid: 'sid-1', validity: 300 } })
+      if (u.pathname === '/api/stats/top_clients') {
+        return json(u.searchParams.get('blocked') === 'true' ? { clients: [{ ip: '10.0.0.5', name: 'pc.lan', count: 7 }, { ip: '2001:db8::6', name: '', count: 3 }] } : TOP)
+      }
+      if (u.pathname === '/api/network/devices') return opts.devices === 'fail' ? json({ error: { key: 'x' } }, 500) : json('devices' in opts ? opts.devices : DEVICES)
+      return json({}, 404)
+    }) as typeof fetch
+    return { f, urls }
+  }
+  const client = (f: typeof fetch) => new PiholeClient({ baseUrl: 'http://pihole.test', getPassword: () => 'x', fetchImpl: f })
+
+  it('cruza por IP y convierte segundos a ms', async () => {
+    const { f } = fakeFetch()
+    const list = await client(f).clients(10)
+    expect(list[0]).toEqual({
+      ip: '10.0.0.5', name: 'pc.lan', total: 90, blocked: 7,
+      mac: 'aa:bb:cc:dd:ee:01', vendor: 'Digital Data Communications Asia Co.,Ltd', ips: ['10.0.0.5'], iface: 'eth0',
+      firstSeen: 1_700_000_000_000, lastQuery: 1_700_100_000_000, numQueries: 585_462,
+    })
+    // dos IPs de la misma MAC: cada entrada de top_clients recibe los datos del dispositivo
+    expect(list[1]).toMatchObject({ ip: '10.0.0.6', name: 'movil.lan', mac: 'aa:bb:cc:dd:ee:02', vendor: null, iface: 'wlan0', ips: ['10.0.0.6', '2001:db8::6'], blocked: 0 })
+    expect(list[2]).toMatchObject({ ip: '2001:db8::6', name: 'movil.lan', mac: 'aa:bb:cc:dd:ee:02', ips: ['10.0.0.6', '2001:db8::6'], blocked: 3 })
+  })
+
+  it('campos ausentes o con tipo raro pasan a null, sin lanzar', async () => {
+    const { f } = fakeFetch()
+    const list = await client(f).clients(10)
+    expect(list[3]).toEqual({
+      ip: '10.0.0.7', name: null, total: 5, blocked: 0,
+      mac: null, vendor: null, ips: ['10.0.0.7'], iface: null, firstSeen: null, lastQuery: null, numQueries: null,
+    })
+  })
+
+  it('un cliente sin dispositivo conocido no lleva campos extra', async () => {
+    const { f } = fakeFetch()
+    const last = (await client(f).clients(10))[4]!
+    expect(last).toEqual({ ip: '10.0.0.8', name: 'sin-dispositivo', total: 2, blocked: 0 })
+    expect('mac' in last).toBe(false)
+  })
+
+  it('si /api/network/devices falla, el ranking sale igual (sin campos extra)', async () => {
+    const { f } = fakeFetch({ devices: 'fail' })
+    const list = await client(f).clients(10)
+    expect(list).toHaveLength(5)
+    expect(list[0]).toEqual({ ip: '10.0.0.5', name: 'pc.lan', total: 90, blocked: 7 })
+  })
+
+  it('respuesta de dispositivos que no es un objeto: se ignora', async () => {
+    for (const bad of [null, [], 'x', { devices: 'no' }, { devices: {} }]) {
+      const list = await client(fakeFetch({ devices: bad }).f).clients(10)
+      expect(list[0]).toEqual({ ip: '10.0.0.5', name: 'pc.lan', total: 90, blocked: 7 })
+    }
+  })
+
+  it('la caché de dispositivos guarda el objeto completo (una sola lectura en 60 s)', async () => {
+    const { f, urls } = fakeFetch()
+    const c = client(f)
+    await c.clients(10)
+    const second = await c.clients(10)
+    expect(urls.filter((u) => u.includes('/api/network/devices'))).toHaveLength(1)
+    expect(second[1]).toMatchObject({ mac: 'aa:bb:cc:dd:ee:02', numQueries: 1200 })
+    expect((await c.deviceNames()).get('2001:db8::6')).toBe('movil.lan')
   })
 })

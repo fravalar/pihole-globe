@@ -60,7 +60,9 @@ function makeService(over: Partial<PiholeServiceDeps> = {}) {
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'phg-svc-'))
-  settings = createSettingsStore({ dir, cipher })
+  settings = createSettingsStore({ dir, cipher, home: () => ({ lat: 0, lon: 0, label: '—' }) })
+  // El perfil de fábrica nace sin URL; estos tests parten de uno ya configurado.
+  settings.saveProfile({ id: 'default', name: 'Pi-hole', url: 'http://192.168.1.33:8082' })
   apis = []
   states = []
   pingImpl = async () => {}
@@ -378,5 +380,48 @@ describe('createApi por defecto', () => {
     settings.saveProfile({ id: 'default', name: 'P', url: 'http://127.0.0.1:9', apiVersion: 'v5' })
     // el puerto 9 no escucha: llegar a 'unreachable' demuestra que se construyó un cliente y se intentó la red
     expect((await service.testProfile()).state).toBe('unreachable')
+  })
+})
+
+describe('primer arranque (perfil sin URL)', () => {
+  const blank = () => {
+    const d = mkdtempSync(join(tmpdir(), 'phg-svc0-'))
+    return { d, store: createSettingsStore({ dir: d, cipher, home: () => ({ lat: 0, lon: 0, label: '—' }) }) }
+  }
+
+  it('startFeed no intenta conectar: estado idle y ningún cliente creado', async () => {
+    const { d, store } = blank()
+    settings = store
+    const { service, createApi } = makeService()
+    service.startFeed()
+    expect(states).toEqual(['idle'])
+    expect(createApi).not.toHaveBeenCalled()
+    await service.dispose()
+    rmSync(d, { recursive: true, force: true })
+  })
+
+  it('testProfile devuelve idle sin tocar la red y los datos fallan con un error claro', async () => {
+    const { d, store } = blank()
+    settings = store
+    const detectVersion = vi.fn(async () => 'v6' as const)
+    const { service, createApi } = makeService({ detectVersion })
+    expect(await service.testProfile()).toEqual({ state: 'idle', version: null, cert: null })
+    expect(states).toEqual(['idle'])
+    await expect(service.clients(5)).rejects.toBeInstanceOf(PiholeError)
+    expect(detectVersion).not.toHaveBeenCalled()
+    expect(createApi).not.toHaveBeenCalled()
+    rmSync(d, { recursive: true, force: true })
+  })
+
+  it('al guardar la URL del perfil activo, el feed pendiente arranca', async () => {
+    const { d, store } = blank()
+    settings = store
+    const { service, createApi } = makeService()
+    service.startFeed()
+    expect(createApi).not.toHaveBeenCalled()
+    await service.saveProfile({ id: 'default', name: 'Pi-hole', url: 'http://pihole.lan', apiVersion: 'v6' })
+    await vi.waitFor(() => expect(createApi).toHaveBeenCalled())
+    await service.dispose()
+    rmSync(d, { recursive: true, force: true })
   })
 })

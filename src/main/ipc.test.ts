@@ -113,6 +113,7 @@ describe('registerIpc', () => {
 describe('validateLimit', () => {
   it('acepta enteros 1..100', () => {
     expect(validateLimit(8)).toBe(8)
+    expect(validateLimit(100)).toBe(100)
     for (const bad of [0, 101, 1.5, '8', null]) expect(() => validateLimit(bad)).toThrow()
   })
 })
