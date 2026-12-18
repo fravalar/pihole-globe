@@ -61,4 +61,28 @@ describe('MockFeed', () => {
     const cl = await feed.clients(3)
     expect(cl).toHaveLength(3)
   })
+
+  it('clients trae datos de dispositivo realistas: IPv6, sin nombre, sin fabricante, inactivo', async () => {
+    const t0 = Date.now()
+    const feed = new MockFeed(seeded(11), () => Date.now())
+    const stop = feed.start(() => {})
+    await vi.advanceTimersByTimeAsync(120_000)
+    stop()
+    const cl = await feed.clients(100)
+    expect(cl.length).toBeGreaterThanOrEqual(12)
+    expect(cl.every((c) => c.mac && Array.isArray(c.ips) && c.ips.includes(c.ip) && c.iface && c.firstSeen! < c.lastQuery!)).toBe(true)
+    // dos IPs de un mismo dispositivo comparten MAC y lista de IPs
+    const v6 = cl.find((c) => c.ip.includes(':'))!
+    const v4 = cl.find((c) => c.mac === v6.mac && c.ip !== v6.ip)!
+    expect(v4.ips).toEqual(v6.ips)
+    expect(cl.some((c) => c.name === null)).toBe(true)
+    expect(cl.some((c) => c.vendor === null)).toBe(true)
+    const idle = cl.find((c) => t0 - c.lastQuery! > 2 * 86_400_000)!
+    expect(idle).toBeTruthy()
+    expect(idle.total).toBeGreaterThan(0)
+    // los que consultan ahora tienen la última consulta reciente y más consultas históricas que en la sesión
+    const live = cl.find((c) => c.lastQuery! >= t0)!
+    expect(live.numQueries!).toBeGreaterThan(live.total)
+    expect(await feed.clients(3)).toHaveLength(3)
+  })
 })
