@@ -92,6 +92,8 @@ export class PiholeService {
   private activeProfile(): PiholeProfile {
     const p = this.d.settings.getProfile()
     if (!p) throw new PiholeError('error', 'No hay ningún perfil de Pi-hole configurado')
+    // Primer arranque: el perfil de fábrica no tiene URL y no se intenta conectar a nada.
+    if (p.url === '') throw new PiholeError('error', 'El perfil activo no tiene URL: configura tu Pi-hole')
     return p
   }
 
@@ -134,6 +136,11 @@ export class PiholeService {
   startFeed(): void {
     this.wantFeed = true
     if (this.feed?.isRunning) return
+    // Sin URL (primer arranque) no hay a quién conectar: estado idle; al guardar la URL, `reset` relanza el feed.
+    if (this.d.settings.getProfile()?.url === '') {
+      this.d.sendState('idle')
+      return
+    }
     this.feed = new PiholeFeed({
       client: this.lazyClient,
       geo: this.getGeo(),
@@ -259,6 +266,11 @@ export class PiholeService {
     const profile = this.d.settings.getProfile(id)
     if (!profile) throw new SettingsError('El perfil no existe')
     const isActive = profile.id === this.d.settings.get().activeProfileId
+    // Sin URL no hay nada que probar: no se abre ninguna conexión.
+    if (profile.url === '') {
+      if (isActive && !this.feed?.isRunning) this.d.sendState('idle')
+      return { state: 'idle', version: null, cert: null }
+    }
 
     let state: ConnectionState = 'ok'
     let version: PiholeApiVersion | null = null

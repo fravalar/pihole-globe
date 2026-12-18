@@ -81,7 +81,7 @@ describe('createSettingsStore', () => {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const FP = 'ab'.repeat(32)
-const fresh = () => createSettingsStore({ dir, cipher: fakeCipher })
+const fresh = () => createSettingsStore({ dir, cipher: fakeCipher, home: () => ({ lat: 40.4, lon: -3.7, label: 'ES' }) })
 
 describe('normalizeFingerprint', () => {
   it('acepta 64 hex y el formato AA:BB, y lo deja en minúsculas', () => {
@@ -98,6 +98,7 @@ describe('normalizeFingerprint', () => {
 describe('cambiar la URL de un perfil', () => {
   it('borra su contraseña (no se reenvía al nuevo destino) y su huella; renombrar la conserva', () => {
     const s = createSettingsStore({ dir, cipher: fakeCipher })
+    s.saveProfile({ id: 'default', name: 'P', url: 'https://pi.example' })
     s.setPassword('secreta', 'default')
     s.setTlsFingerprint('default', 'ab'.repeat(32))
     s.saveProfile({ id: 'default', name: 'Nuevo nombre', url: s.get().profiles[0]!.url })
@@ -106,6 +107,63 @@ describe('cambiar la URL de un perfil', () => {
     s.saveProfile({ id: 'default', name: 'P', url: 'https://otro.example' })
     expect(s.hasPassword('default')).toBe(false)
     expect(s.get().profiles[0]!.tlsFingerprint).toBeNull()
+  })
+})
+
+describe('primer arranque: sin URL ni casa fijas', () => {
+  it('el perfil de fábrica no tiene URL y la casa sale del sistema', () => {
+    const s = fresh().get()
+    expect(s.profiles[0]!.url).toBe('')
+    expect(s.home).toEqual({ lat: 40.4, lon: -3.7, label: 'ES' })
+    expect(DEFAULT_SETTINGS.profiles[0]!.url).toBe('')
+    expect(DEFAULT_SETTINGS.home).toEqual({ lat: 0, lon: 0, label: '—' })
+  })
+  it('sin país deducible la casa queda en 0,0 con etiqueta —', () => {
+    const s = createSettingsStore({ dir, cipher: fakeCipher, home: () => ({ lat: 0, lon: 0, label: '—' }) })
+    expect(s.get().home).toEqual({ lat: 0, lon: 0, label: '—' })
+  })
+  it('la casa guardada por el usuario manda sobre la deducida', () => {
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ home: { lat: 10, lon: 20, label: 'XX' } }))
+    expect(fresh().get().home).toEqual({ lat: 10, lon: 20, label: 'XX' })
+  })
+  it('una casa guardada inválida no rompe: se usa la deducida', () => {
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ home: { lat: 999, lon: 0, label: 'x' } }))
+    expect(fresh().get().home.label).toBe('ES')
+  })
+  it('los ajustes ya guardados (URL incluida) se respetan intactos', () => {
+    const p = { id: 'default', name: 'Pi-hole', url: 'http://192.168.1.33:8082', apiVersion: 'auto', tlsFingerprint: null }
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ profiles: [p], activeProfileId: 'default', home: { lat: 39.47, lon: -0.38, label: 'ES' }, pollMs: 3000 }))
+    const s = fresh().get()
+    expect(s.profiles).toEqual([p])
+    expect(s.home).toEqual({ lat: 39.47, lon: -0.38, label: 'ES' })
+    expect(s.pollMs).toBe(3000)
+  })
+  it('url vacía: válida solo en el perfil de fábrica al leer del disco', () => {
+    const other = { id: '22222222-2222-4222-8222-222222222222', name: 'Otro', url: '', apiVersion: 'auto', tlsFingerprint: null }
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({
+      profiles: [{ id: 'default', name: 'Pi-hole', url: '', apiVersion: 'auto', tlsFingerprint: null }, other],
+    }))
+    expect(fresh().get().profiles.map((p) => p.id)).toEqual(['default'])
+  })
+  it('un perfil nuevo no puede tener URL vacía; validatePiholeUrl sigue rechazándola', () => {
+    const s = fresh()
+    expect(() => s.saveProfile({ name: 'B', url: '' })).toThrow(SettingsError)
+    expect(() => validatePiholeUrl('')).toThrow(SettingsError)
+  })
+  it('el perfil sin configurar puede renombrarse sin URL y luego configurarse (conservando su contraseña)', () => {
+    const s = fresh()
+    s.setPassword('antes-de-la-url', 'default')
+    expect(s.saveProfile({ id: 'default', name: 'Salón', url: '' }).profiles[0]).toMatchObject({ name: 'Salón', url: '' })
+    expect(s.saveProfile({ id: 'default', name: 'Salón', url: 'http://pihole.lan' }).profiles[0]!.url).toBe('http://pihole.lan')
+    expect(s.getPassword('default')).toBe('antes-de-la-url')
+    // ya configurado, no se puede volver a vaciar
+    expect(() => s.saveProfile({ id: 'default', name: 'Salón', url: '' })).toThrow(SettingsError)
+  })
+  it('seguir rechazando URLs inválidas no vacías y hosts link-local', () => {
+    const s = fresh()
+    for (const url of ['javascript:alert(1)', 'http://169.254.169.254', 'ftp://x', ' ']) {
+      expect(() => s.saveProfile({ id: 'default', name: 'P', url })).toThrow(SettingsError)
+    }
   })
 })
 
