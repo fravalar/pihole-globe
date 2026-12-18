@@ -66,6 +66,22 @@ export interface ClientStat {
   name: string | null
   total: number
   blocked: number
+  // Campos opcionales: solo se rellenan con lo que el Pi-hole conectado devuelve de verdad
+  // (v6: /api/network/devices; v5: tabla de red si es accesible). Ausente/null = el Pi-hole no lo sabe.
+  /** dirección MAC (hwaddr) del dispositivo */
+  mac?: string | null
+  /** fabricante según la tabla OUI del propio Pi-hole (macVendor) */
+  vendor?: string | null
+  /** todas las direcciones conocidas del mismo dispositivo (misma MAC), incluida `ip` */
+  ips?: string[]
+  /** interfaz de red por la que lo ve el Pi-hole */
+  iface?: string | null
+  /** ms desde epoch: primera vez visto */
+  firstSeen?: number | null
+  /** ms desde epoch: última consulta DNS */
+  lastQuery?: number | null
+  /** consultas acumuladas del dispositivo en la base de datos del Pi-hole */
+  numQueries?: number | null
 }
 
 /** Origen de datos que consume la interfaz: lo implementan MockFeed y PiholeFeed. */
