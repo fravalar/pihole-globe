@@ -14,7 +14,8 @@ export interface LatLon { lat: number; lon: number }
 
 /** Parte de `GlobeFilter` (GlobeView.vue) que necesita el modelo. */
 export interface ArcFilter {
-  client: string | null
+  /** IPs de cliente LAN seleccionadas; vacío = sin filtro de cliente */
+  clients: string[]
   category: CategoryId | null
   cc: string | null
 }
@@ -61,7 +62,7 @@ export function ringTone(outcome: Outcome, sev: Sev): RingTone {
 /** Factor de visibilidad de un arco según el filtro: 0 oculto (cliente/categoría), 0.07 atenuado (otro país), 1 pleno. */
 export const DIM_OTHER_CC = 0.07
 export function arcVisibility(f: ArcFilter, a: Pick<Arc, 'client' | 'category' | 'cc'>): number {
-  if (f.client && a.client !== f.client) return 0
+  if (f.clients.length && !f.clients.includes(a.client)) return 0
   if (f.category && a.category !== f.category) return 0
   if (f.cc && a.cc !== f.cc) return DIM_OTHER_CC
   return 1
