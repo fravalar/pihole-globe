@@ -54,18 +54,57 @@ const DOMAINS: Dom[] = [
   D('www.publico.pt', 'other', ['PT', 'ES'], 1, 0), D('www.detik.com', 'other', ['ID', 'SG'], 1, 0),
 ]
 
-interface Client { ip: string; name: string | null; w: number; bias: Partial<Record<CategoryId, number>> }
-const CLIENTS: Client[] = [
-  { ip: '192.168.1.100', name: 'pc-salon', w: 5, bias: {} },
-  { ip: '192.168.1.34', name: 'movil-ana', w: 4, bias: { tracking: 1.6, ads: 1.4 } },
-  { ip: '192.168.1.36', name: 'tv-samsung', w: 3, bias: { telemetry: 5, ads: 1.5 } },
-  { ip: '192.168.1.39', name: 'portatil-otto', w: 4, bias: { other: 1.3 } },
-  { ip: '192.168.1.45', name: 'iphone-lucia', w: 3, bias: { tracking: 1.8, telemetry: 1.5 } },
-  { ip: '192.168.1.52', name: 'alexa-cocina', w: 2, bias: { telemetry: 6, other: 0.4 } },
-  { ip: '192.168.1.60', name: 'ps5', w: 2, bias: { telemetry: 3, other: 1.4 } },
-  { ip: '192.168.1.71', name: null, w: 1, bias: { telemetry: 10, other: 0.2, ads: 0.1, tracking: 0.1 } },
-  { ip: '192.168.1.20', name: 'impresora', w: 0.5, bias: { telemetry: 4, other: 0.3, ads: 0, tracking: 0 } },
+type Bias = Partial<Record<CategoryId, number>>
+
+/**
+ * Dispositivo de demostración (datos inventados, solo para dev:web y tests; en Electron no se usa nunca).
+ * Un dispositivo con varias IPs (IPv4 + IPv6) genera una entrada por IP, como hace /api/stats/top_clients.
+ */
+interface Device {
+  name: string | null
+  mac: string
+  vendor: string | null
+  ips: string[]
+  iface: string
+  /** peso de tráfico del dispositivo (0 = inactivo, no genera consultas) */
+  w: number
+  bias: Bias
+  /** días desde que el Pi-hole lo vio por primera vez */
+  ageDays: number
+  /** consultas históricas previas a esta sesión */
+  history: number
+  /** inactivo: última consulta hace tantos días, con totales fijos */
+  idle?: { days: number; total: number; blocked: number }
+}
+
+const DEVICES: Device[] = [
+  { name: 'pc-salon', mac: '3c:7c:3f:a1:52:0e', vendor: 'ASUSTek COMPUTER INC.', ips: ['192.168.1.100', 'fd12:3456:789a::64'], iface: 'eth0', w: 5, bias: {}, ageDays: 412, history: 184_220 },
+  { name: 'movil-ana', mac: 'f0:18:98:6b:2d:c1', vendor: 'Apple, Inc.', ips: ['192.168.1.34'], iface: 'eth0', w: 4, bias: { tracking: 1.6, ads: 1.4 }, ageDays: 230, history: 96_410 },
+  { name: 'tv-samsung', mac: '8c:79:f5:0d:93:44', vendor: 'Samsung Electronics Co.,Ltd', ips: ['192.168.1.36'], iface: 'eth0', w: 3, bias: { telemetry: 5, ads: 1.5 }, ageDays: 540, history: 71_903 },
+  { name: 'portatil-otto', mac: '48:e7:da:31:b0:7a', vendor: 'Intel Corporate', ips: ['192.168.1.39', 'fd12:3456:789a::27'], iface: 'eth0', w: 4, bias: { other: 1.3 }, ageDays: 320, history: 152_776 },
+  { name: 'iphone-lucia', mac: 'a4:83:e7:5c:19:f8', vendor: 'Apple, Inc.', ips: ['192.168.1.45', 'fd12:3456:789a::2d'], iface: 'eth0', w: 3, bias: { tracking: 1.8, telemetry: 1.5 }, ageDays: 150, history: 58_332 },
+  { name: 'alexa-cocina', mac: '74:c2:46:e8:60:3b', vendor: 'Amazon Technologies Inc.', ips: ['192.168.1.52'], iface: 'eth0', w: 2, bias: { telemetry: 6, other: 0.4 }, ageDays: 610, history: 44_018 },
+  { name: 'ps5', mac: '0c:fe:45:9a:d2:81', vendor: 'Sony Interactive Entertainment Inc.', ips: ['192.168.1.60'], iface: 'eth0', w: 2, bias: { telemetry: 3, other: 1.4 }, ageDays: 280, history: 38_551 },
+  { name: 'chromecast-salon', mac: 'f4:f5:d8:3e:07:b2', vendor: 'Google, Inc.', ips: ['192.168.1.64'], iface: 'eth0', w: 1.5, bias: { telemetry: 3, other: 1.2, ads: 0.5 }, ageDays: 360, history: 27_104 },
+  { name: 'nas-synology', mac: '00:11:32:5d:ae:19', vendor: 'Synology Incorporated', ips: ['192.168.1.15'], iface: 'eth0', w: 1, bias: { telemetry: 2, ads: 0, tracking: 0.1 }, ageDays: 700, history: 19_870 },
+  { name: 'raspberrypi', mac: 'dc:a6:32:7f:44:0d', vendor: 'Raspberry Pi Trading Ltd', ips: ['192.168.1.18', 'fd12:3456:789a::12'], iface: 'eth0', w: 0.8, bias: { ads: 0.1, tracking: 0.1, other: 1.5 }, ageDays: 450, history: 12_640 },
+  // sin nombre ni fabricante conocido (MAC aleatoria de un móvil)
+  { name: null, mac: '7a:2b:91:c4:08:e5', vendor: null, ips: ['192.168.1.88'], iface: 'wlan0', w: 1, bias: { tracking: 2, ads: 2 }, ageDays: 9, history: 1_204 },
+  // sin nombre, con fabricante (IoT)
+  { name: null, mac: '24:6f:28:b5:1c:90', vendor: 'Espressif Inc.', ips: ['192.168.1.71'], iface: 'eth0', w: 1, bias: { telemetry: 10, other: 0.2, ads: 0.1, tracking: 0.1 }, ageDays: 95, history: 6_377 },
+  { name: 'impresora', mac: '9c:b6:54:20:6e:f3', vendor: 'Hewlett Packard', ips: ['192.168.1.20'], iface: 'eth0', w: 0.5, bias: { telemetry: 4, other: 0.3, ads: 0, tracking: 0 }, ageDays: 800, history: 4_902 },
+  { name: 'hue-bridge', mac: '00:17:88:2a:c7:5e', vendor: 'Philips Lighting BV', ips: ['192.168.1.23'], iface: 'eth0', w: 0.4, bias: { telemetry: 6, other: 0.5, ads: 0, tracking: 0 }, ageDays: 520, history: 8_115 },
+  // inactivo desde hace días
+  { name: 'xbox-antigua', mac: '28:18:78:94:e1:6c', vendor: 'Microsoft Corporation', ips: ['192.168.1.77'], iface: 'eth0', w: 0, bias: {}, ageDays: 900, history: 31_450, idle: { days: 4, total: 212, blocked: 38 } },
 ]
+
+interface Client { ip: string; name: string | null; w: number; bias: Bias; dev: Device }
+/** Una entrada por IP; en un dispositivo con IPv6 el tráfico se reparte 75 % IPv4 / 25 % IPv6 entre sus direcciones. */
+const CLIENTS: Client[] = DEVICES.flatMap((dev) => dev.ips.map((ip, i) => ({
+  ip, name: dev.name, w: dev.ips.length > 1 ? dev.w * (i === 0 ? 0.75 : 0.25 / (dev.ips.length - 1)) : dev.w, bias: dev.bias, dev,
+})))
+/** Los que pueden generar consultas ahora. */
+const ACTIVE_CLIENTS = CLIENTS.filter((c) => c.w > 0)
 
 const QTYPES: [string, number][] = [['A', 60], ['AAAA', 22], ['HTTPS', 12], ['PTR', 3], ['SRV', 1], ['TXT', 2]]
 
@@ -85,14 +124,18 @@ export class MockFeed implements FeedSource {
   private seen = new Set<string>()
   private topB = new Map<string, number>()
   private topA = new Map<string, number>()
-  private perClient = new Map<string, { total: number; blocked: number }>()
+  private perClient = new Map<string, { total: number; blocked: number; last: number }>()
+  /** instante de arranque: referencia de firstSeen/lastQuery */
+  private readonly t0: number
   private recent: number[] = []
   private queue: Due[] = []
   private nextSpike = 0
   private spikeUntil = 0
   private spikeClient: Client | null = null
 
-  constructor(private rnd: () => number = Math.random, private clock: () => number = Date.now) {}
+  constructor(private rnd: () => number = Math.random, private clock: () => number = Date.now) {
+    this.t0 = clock()
+  }
 
   start(onEvent: (e: FeedEvent) => void): () => void {
     const t0 = this.clock()
@@ -174,8 +217,9 @@ export class MockFeed implements FeedSource {
   private count(q: DnsQuery): void {
     this.n++
     this.seen.add(q.domain)
-    const c = this.perClient.get(q.client) ?? { total: 0, blocked: 0 }
+    const c = this.perClient.get(q.client) ?? { total: 0, blocked: 0, last: 0 }
     c.total++
+    c.last = q.time
     this.perClient.set(q.client, c)
     if (q.outcome === 'blocked') { this.blocked++; c.blocked++; this.topB.set(q.domain, (this.topB.get(q.domain) ?? 0) + 1) } else {
       if (q.outcome === 'cached') this.cached++
@@ -207,7 +251,7 @@ export class MockFeed implements FeedSource {
     return this.weighted(list, (d) => d.w)
   }
 
-  private pickClient(): Client { return this.weighted(CLIENTS, (c) => c.w) }
+  private pickClient(): Client { return this.weighted(ACTIVE_CLIENTS, (c) => c.w) }
 
   private pickCategory(c: Client): CategoryId {
     const base: [CategoryId, number][] = [['other', 45], ['ads', 18], ['tracking', 16], ['telemetry', 12], ['malware', 0.35]]
@@ -243,9 +287,22 @@ export class MockFeed implements FeedSource {
   async topBlocked(limit: number): Promise<TopDomain[]> { return top(this.topB, limit) }
   async topAllowed(limit: number): Promise<TopDomain[]> { return top(this.topA, limit) }
   async clients(limit: number): Promise<ClientStat[]> {
-    return CLIENTS.filter((c) => this.perClient.has(c.ip))
-      .map((c) => ({ ip: c.ip, name: c.name, total: this.perClient.get(c.ip)!.total, blocked: this.perClient.get(c.ip)!.blocked }))
-      .sort((a, b) => b.total - a.total).slice(0, limit)
+    const DAY = 86_400_000
+    const sessionTotal = (d: Device): number => d.ips.reduce((n, ip) => n + (this.perClient.get(ip)?.total ?? 0), 0)
+    return CLIENTS.flatMap((c): ClientStat[] => {
+      const live = this.perClient.get(c.ip)
+      const d = c.dev
+      // un dispositivo inactivo conserva sus totales fijos; los demás solo salen si ya han consultado
+      const stats = live ?? (d.idle ? { total: d.idle.total, blocked: d.idle.blocked, last: this.t0 - d.idle.days * DAY } : null)
+      if (!stats) return []
+      return [{
+        ip: c.ip, name: c.name, total: stats.total, blocked: stats.blocked,
+        mac: d.mac, vendor: d.vendor, ips: [...d.ips], iface: d.iface,
+        firstSeen: this.t0 - d.ageDays * DAY,
+        lastQuery: Math.round(stats.last),
+        numQueries: d.history + sessionTotal(d),
+      }]
+    }).sort((a, b) => b.total - a.total).slice(0, limit)
   }
 }
 

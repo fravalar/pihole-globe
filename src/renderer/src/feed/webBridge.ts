@@ -22,9 +22,16 @@ const DEMO_CERT: CertInfo = {
 }
 const OLD_FINGERPRINT = '9c1e44d07a8b3f6251e0d4a7c93b8f12056ad4e7b1c89f03a2d65e7184b0cf3a'
 
+/**
+ * Solo dev:web: los valores de fábrica (DEFAULT_SETTINGS) no traen Pi-hole ni casa, y esta demo sí necesita
+ * un perfil "conectable" y una casa para dibujar los arcos. En Electron nada de esto existe (createBridge).
+ */
+const DEMO_URL = 'http://192.168.1.2'
+const DEMO_HOME = { lat: 40.42, lon: -3.7, label: 'ES' }
+
 /** Pi-holes "encontrados" en la red en la demo. */
 const DEMO_FOUND: DiscoveredPihole[] = [
-  { url: 'http://192.168.1.33:8082', version: 'v6', tls: null },
+  { url: 'http://192.168.1.2:8082', version: 'v6', tls: null },
   { url: 'https://192.168.1.50', version: 'v6', tls: 'untrusted' },
   { url: 'http://192.168.1.72', version: 'v5', tls: null },
 ]
@@ -43,6 +50,8 @@ const cloneSettings = (s: AppSettings): AppSettings => ({ ...s, home: { ...s.hom
 /** Lee los ajustes de localStorage tolerando datos viejos o manipulados (solo claves conocidas). */
 function loadSettings(): AppSettings {
   const base = cloneSettings(DEFAULT_SETTINGS)
+  base.home = { ...DEMO_HOME }
+  base.profiles.forEach((p) => { if (p.url === '') p.url = DEMO_URL })
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<AppSettings> | null
     if (!raw || typeof raw !== 'object') return base
@@ -51,7 +60,7 @@ function loadSettings(): AppSettings {
     if (raw.lang === 'es' || raw.lang === 'en') base.lang = raw.lang
     if (raw.home && typeof raw.home.lat === 'number' && typeof raw.home.lon === 'number') base.home = { ...raw.home }
     if (Array.isArray(raw.profiles) && raw.profiles.length > 0 && raw.profiles.every((p) => p && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.url === 'string')) {
-      base.profiles = raw.profiles.slice(0, MAX_PROFILES).map((p) => ({ id: p.id, name: p.name, url: p.url, apiVersion: p.apiVersion ?? 'auto', tlsFingerprint: p.tlsFingerprint ?? null }))
+      base.profiles = raw.profiles.slice(0, MAX_PROFILES).map((p) => ({ id: p.id, name: p.name, url: p.url || DEMO_URL, apiVersion: p.apiVersion ?? 'auto', tlsFingerprint: p.tlsFingerprint ?? null }))
     }
     base.activeProfileId = base.profiles.some((p) => p.id === raw.activeProfileId) ? (raw.activeProfileId as string) : base.profiles[0]!.id
   } catch { /* localStorage no disponible o corrupto: ajustes por defecto */ }
