@@ -16,7 +16,7 @@ export default {
     domainsSub: 'únicos consultados',
     cache: 'Caché',
     cacheSub: '{p} de las consultas',
-    cacheNa: 'sin desglose por cliente',
+    cacheNa: 'sin desglose',
   },
   plural: {
     clients: '{n} cliente | {n} clientes',
@@ -276,7 +276,7 @@ export default {
     latPh: '-90 a 90',
     lonPh: '-180 a 180',
     labelPh: 'Casa',
-    labelDefault: 'Casa',
+    homeUnset: 'Aún no has elegido el destino de los arcos: escribe las coordenadas de tu casa (o del lugar que quieras) y guarda.',
     lat: 'Latitud',
     lon: 'Longitud',
     label: 'Etiqueta',

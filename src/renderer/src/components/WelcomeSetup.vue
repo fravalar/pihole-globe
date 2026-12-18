@@ -72,7 +72,7 @@ async function use(d: DiscoveredPihole) {
       <div>
         <p class="cap"><Icon name="globe" class="size-4" />Pi-hole Globe</p>
         <h1 class="font-display mt-3 text-[length:var(--text-fig-lg)] leading-none">{{ t('welcome.title') }}</h1>
-        <p class="text-ink-2 mt-3 max-w-[60ch] text-sm leading-relaxed">{{ t('welcome.body') }}</p>
+        <p class="text-ink-2 mt-3 max-w-[60ch] text-sm leading-relaxed text-pretty">{{ t('welcome.body') }}</p>
       </div>
 
       <ul class="border-line flex flex-wrap gap-x-5 gap-y-1.5 border-y py-3 text-xs" :aria-label="t('globe.legendTitle')">

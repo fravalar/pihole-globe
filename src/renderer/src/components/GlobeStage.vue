@@ -61,9 +61,9 @@ const drawerRight = computed(() => !!store.selected || !!store.filter.cc)
     </div>
 
     <!-- filtros por categoría: color + glifo + texto -->
-    <div class="absolute top-3 left-3 z-10 flex max-w-[calc(100%-15rem)] flex-wrap gap-1.5" role="group" :aria-label="t('globe.filterGroup')">
-      <button v-for="c in CATEGORIES" :key="c.id" class="chip @max-[46rem]:px-2" :style="{ '--c': c.color }" :aria-pressed="store.filter.category === c.id" v-tip="t('cat.' + c.id)" @click="store.toggleCategory(c.id)">
-        <Icon :name="c.icon" class="size-[18px]" :style="{ color: c.color }" /><span class="@max-[46rem]:sr-only">{{ t('cat.' + c.id) }}</span>
+    <div class="absolute top-3 left-3 z-10 flex max-w-[calc(100%-22rem)] flex-wrap gap-1.5" role="group" :aria-label="t('globe.filterGroup')">
+      <button v-for="c in CATEGORIES" :key="c.id" class="chip @max-[56rem]:px-2" :style="{ '--c': c.color }" :aria-pressed="store.filter.category === c.id" v-tip="t('cat.' + c.id)" @click="store.toggleCategory(c.id)">
+        <Icon :name="c.icon" class="size-[18px]" :style="{ color: c.color }" /><span class="@max-[56rem]:sr-only">{{ t('cat.' + c.id) }}</span>
       </button>
     </div>
 

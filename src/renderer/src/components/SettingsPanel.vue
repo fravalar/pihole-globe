@@ -43,6 +43,8 @@ const urlOk = computed(() => /^https?:\/\/\S+$/i.test(draft.url.trim()))
 const lat = computed(() => Number(draft.lat))
 const lon = computed(() => Number(draft.lon))
 const coordsOk = computed(() => draft.lat.trim() !== '' && draft.lon.trim() !== '' && Number.isFinite(lat.value) && Number.isFinite(lon.value) && Math.abs(lat.value) <= 90 && Math.abs(lon.value) <= 180)
+/** (0, 0, '—') es el marcador "sin elegir": el destino de los arcos aún no lo ha fijado nadie */
+const homeUnset = computed(() => store.settings.home.lat === 0 && store.settings.home.lon === 0)
 const valid = computed(() => nameOk.value && urlOk.value && coordsOk.value)
 const title = computed(() => (mode.value === 'new' ? t('settings.newProfile') : t('settings.editProfile', { name: active.value.name })))
 /** Aviso permanente mientras se use (o se haya detectado) Pi-hole v5. */
@@ -174,7 +176,7 @@ async function persist(): Promise<boolean> {
       await store.savePassword(draft.password, id)
       draft.password = ''
     }
-    await store.saveSettings({ home: { lat: lat.value, lon: lon.value, label: draft.label.trim() || 'ES' } })
+    await store.saveSettings({ home: { lat: lat.value, lon: lon.value, label: draft.label.trim() || '—' } })
     if (mode.value === 'new') {
       mode.value = 'edit'
       await store.selectProfile(id)
@@ -364,10 +366,11 @@ const field = 'border-line bg-ground focus:border-ink h-9 w-full rounded-md bord
       <fieldset class="space-y-3">
         <legend class="cap mb-2">{{ t('settings.location') }}</legend>
         <p class="hint -mt-1">{{ t('settings.locationHint') }}</p>
+        <p v-if="homeUnset" class="border-ink/40 flex items-start gap-2 rounded-md border px-2.5 py-2 text-xs" role="note"><Icon name="home" class="mt-px size-4 shrink-0" />{{ t('settings.homeUnset') }}</p>
         <div class="grid grid-cols-3 gap-2">
-          <div><label for="set-lat" class="mb-1 block text-xs">{{ t('settings.lat') }}</label><input id="set-lat" v-model="draft.lat" inputmode="decimal" autocomplete="off" :class="field" :aria-invalid="!coordsOk" /></div>
-          <div><label for="set-lon" class="mb-1 block text-xs">{{ t('settings.lon') }}</label><input id="set-lon" v-model="draft.lon" inputmode="decimal" autocomplete="off" :class="field" :aria-invalid="!coordsOk" /></div>
-          <div><label for="set-lbl" class="mb-1 block text-xs">{{ t('settings.label') }}</label><input id="set-lbl" v-model="draft.label" maxlength="4" autocomplete="off" :class="field" /></div>
+          <div><label for="set-lat" class="mb-1 block text-xs">{{ t('settings.lat') }}</label><input id="set-lat" v-model="draft.lat" inputmode="decimal" autocomplete="off" :placeholder="t('settings.latPh')" :class="field" :aria-invalid="!coordsOk" /></div>
+          <div><label for="set-lon" class="mb-1 block text-xs">{{ t('settings.lon') }}</label><input id="set-lon" v-model="draft.lon" inputmode="decimal" autocomplete="off" :placeholder="t('settings.lonPh')" :class="field" :aria-invalid="!coordsOk" /></div>
+          <div><label for="set-lbl" class="mb-1 block text-xs">{{ t('settings.label') }}</label><input id="set-lbl" v-model="draft.label" maxlength="4" autocomplete="off" :placeholder="t('settings.labelPh')" :class="field" /></div>
         </div>
         <p v-if="!coordsOk" class="hint text-ink">{{ t('settings.invalidCoords') }}</p>
       </fieldset>

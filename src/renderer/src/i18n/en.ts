@@ -18,7 +18,7 @@ const en: typeof es = {
     domainsSub: 'unique queried',
     cache: 'Cache',
     cacheSub: '{p} of queries',
-    cacheNa: 'not broken down by client',
+    cacheNa: 'no breakdown',
   },
   plural: {
     clients: '{n} client | {n} clients',
@@ -278,7 +278,7 @@ const en: typeof es = {
     latPh: '-90 to 90',
     lonPh: '-180 to 180',
     labelPh: 'Home',
-    labelDefault: 'Home',
+    homeUnset: 'You have not chosen the arc destination yet: enter the coordinates of your home (or any place you like) and save.',
     lat: 'Latitude',
     lon: 'Longitude',
     label: 'Label',

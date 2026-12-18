@@ -25,7 +25,7 @@ const state = computed(() => {
 
 <template>
   <Panel :title="t('categories.title')" icon="other" :state="state" :hint="t('categories.hint')" :empty-text="store.filter.clients.length ? t('filters.noData') : t('categories.empty')" :rows="4">
-    <template #actions><ViewTag /></template>
+    <template #actions><ViewTag compact /></template>
     <div class="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-3">
       <div class="relative">
         <Donut :segs="segs" :active="store.filter.category" :label="t('categories.ring')" />

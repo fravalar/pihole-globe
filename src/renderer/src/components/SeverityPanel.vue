@@ -20,7 +20,7 @@ const state = computed(() => (store.phase === 'loading' ? 'loading' : store.phas
 
 <template>
   <Panel :title="t('sev.title')" icon="shield" :state="state" :rows="2">
-    <template #actions><ViewTag /></template>
+    <template #actions><ViewTag compact /></template>
     <ul class="grid grid-cols-4 gap-1.5">
       <li v-for="s in SEVS" :key="s" class="text-center" v-tip="t('sev.s' + s) + ': ' + store.viewSevCounts[s - 1]! + ' ' + t('sev.total')">
         <span class="inline-flex h-4 items-end gap-0.5" aria-hidden="true">

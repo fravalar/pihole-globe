@@ -28,7 +28,7 @@ let mq: MediaQueryList | undefined
 const onMq = () => { low.value = !!mq?.matches }
 onMounted(() => { mq = window.matchMedia('(max-height: 820px)'); onMq(); mq.addEventListener('change', onMq) })
 onBeforeUnmount(() => mq?.removeEventListener('change', onMq))
-const collapsedCount = computed(() => (low.value ? 4 : 6))
+const collapsedCount = computed(() => (low.value ? 3 : 6))
 
 const rows = computed(() => store.clientRows)
 const visible = computed(() => (expanded.value ? rows.value : rows.value.slice(0, collapsedCount.value)))
@@ -100,12 +100,12 @@ const rowTip = (r: (typeof rows.value)[number]) => (r.selected ? t('clients.unfi
 </script>
 
 <template>
-  <Panel :title="t('clients.title')" icon="monitor" :state="state" :hint="t('clients.hint')" :empty-text="t('clients.empty')" :rows="4" :class="expanded ? 'flex-[2_1_0%]' : 'flex-none'">
+  <Panel :title="t('clients.title')" icon="monitor" :state="state" :hint="t('clients.hint')" :empty-text="t('clients.empty')" :rows="4" :class="expanded ? 'flex-[3_1_0%]' : 'flex-none'">
     <template #actions>
-      <button v-if="nSel" class="chip h-6 gap-1 px-2 text-2xs" v-tip="t('clients.clearSelection')" :aria-label="t('clients.clearSelection') + ', ' + t('plural.selected', nSel)" @click="store.clearClients()">
-        {{ t('plural.selected', nSel) }}<Icon name="close" class="size-3" />
+      <button v-if="nSel" class="chip h-6 gap-1 px-2 text-2xs" v-tip="t('plural.selected', nSel) + ' · ' + t('clients.clearSelection')" :aria-label="t('clients.clearSelection') + ', ' + t('plural.selected', nSel)" @click="store.clearClients()">
+        <span aria-hidden="true">{{ nSel }}</span><Icon name="close" class="size-3" />
       </button>
-      <span v-else class="text-ink-3 text-2xs">{{ t('plural.clients', store.clientsTotal) }}</span>
+      <span v-else class="text-ink-3 text-2xs"><span aria-hidden="true">{{ store.clientsTotal }}</span><span class="sr-only">{{ t('plural.clients', store.clientsTotal) }}</span></span>
     </template>
 
     <div ref="root" class="flex flex-col gap-2" :class="expanded ? 'absolute inset-0' : ''">
@@ -142,7 +142,7 @@ const rowTip = (r: (typeof rows.value)[number]) => (r.selected ? t('clients.unfi
       <ul v-else class="clist -mx-1 flex min-h-0 flex-col gap-0.5 px-1 py-0.5" :class="expanded ? 'clist-long flex-1 overflow-y-auto' : ''" :aria-label="t('clients.list')" aria-describedby="clients-keys" @keydown="onListKey">
         <li
           v-for="c in visible" :key="c.key"
-          class="crow grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-1.5 rounded-md border px-1 py-1 transition-colors duration-150"
+          class="crow grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-1.5 rounded-md border px-1 py-0.5 transition-colors duration-150"
           :class="c.selected ? 'border-ink/35 bg-ink/10' : 'hover:bg-ink/5 border-transparent'"
         >
           <!-- casilla (suma) y detalle -->
@@ -161,13 +161,13 @@ const rowTip = (r: (typeof rows.value)[number]) => (r.selected ? t('clients.unfi
             :tabindex="c.key === tabKey ? 0 : -1" :aria-pressed="c.selected" :aria-label="rowLabel(c)" v-tip="rowTip(c)"
             @focus="focusedKey = c.key" @keydown="onMainKey" @click="pick($event, c.ip)"
           >
-            <span class="flex min-w-0 items-center gap-1.5 text-xs">
+            <span class="flex min-w-0 items-center gap-1.5 text-xs leading-4">
               <i class="size-1.5 shrink-0 rounded-full border" :class="c.active ? 'bg-ink border-ink' : 'border-ink-3'" aria-hidden="true" />
               <span class="truncate">{{ c.label }}</span>
             </span>
-            <span class="text-ink text-xs">{{ int(c.total, locale) }}</span>
+            <span class="text-ink text-xs leading-4">{{ int(c.total, locale) }}</span>
 
-            <span class="text-ink-3 min-w-0 truncate text-2xs">{{ secondary(c) }}</span>
+            <span class="text-ink-3 min-w-0 truncate text-2xs leading-4">{{ secondary(c) }}</span>
             <span class="text-ink-2 flex items-center justify-end gap-1.5 text-2xs">
               <Icon v-if="c.topCategory" :name="CATEGORY[c.topCategory].icon" class="size-3.5" :style="{ color: CATEGORY[c.topCategory].color }" v-tip="t('clients.topCat', { name: t('cat.' + c.topCategory) })" />
               <span class="text-mint">{{ Math.round(c.pct) }}%</span>
@@ -178,7 +178,7 @@ const rowTip = (r: (typeof rows.value)[number]) => (r.selected ? t('clients.unfi
               <span class="bg-ink/10 flex h-1.5 min-w-0 flex-1 overflow-hidden rounded-full">
                 <span class="bg-ink/45 flex h-full overflow-hidden rounded-full transition-[width] duration-200" :style="{ width: (c.total / maxTotal) * 100 + '%' }"><span class="bg-mint block h-full" :style="{ width: c.pct + '%' }" /></span>
               </span>
-              <span class="text-ink-2 h-3.5 w-11 shrink-0"><MiniSpark :values="c.spark" /></span>
+              <span class="text-ink-2 h-3 w-11 shrink-0"><MiniSpark :values="c.spark" /></span>
             </span>
           </button>
         </li>

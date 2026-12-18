@@ -22,7 +22,7 @@ const state = computed(() => (store.phase === 'loading' ? 'loading' : store.phas
 <template>
   <Panel :title="t('rate.title')" icon="clock" :state="state" :hint="t('rate.hint')" :rows="3" class="min-h-[8.5rem] flex-1">
     <template #actions>
-      <ViewTag />
+      <ViewTag compact />
       <span v-if="spike" class="border-accent text-accent flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs uppercase" v-tip="t('rate.spikeTip')" role="status"><Icon name="alert" class="size-3" />{{ t('rate.spike') }}</span>
     </template>
     <div class="flex h-full min-h-[4.5rem] flex-col gap-1.5">

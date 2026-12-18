@@ -60,7 +60,7 @@ const connIcon = computed(() => (store.conn === 'ok' ? 'pulse' : store.isError ?
     <div class="bg-ground flex flex-col items-end justify-between gap-2 px-4 py-3">
       <button class="btn-ico" :aria-expanded="store.settingsOpen" aria-controls="settings-panel" :aria-label="store.settingsOpen ? t('settings.close') : t('settings.open')" v-tip="store.settingsOpen ? t('settings.close') : t('settings.open')" @click="emit('settings')"><Icon name="sliders" class="size-[18px]" /></button>
       <div class="flex flex-col items-end gap-1.5">
-        <ViewTag />
+        <ViewTag compact />
         <p class="flex items-center gap-1.5 text-2xs whitespace-nowrap" :class="store.isError ? 'font-medium text-ink' : 'text-ink-2'" role="status">
           <Icon :name="connIcon" class="size-3.5" :class="store.conn === 'connecting' ? 'blink' : ''" />{{ t('conn.' + connKey) }}
         </p>

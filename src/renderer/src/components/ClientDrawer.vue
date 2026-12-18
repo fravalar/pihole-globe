@@ -68,10 +68,8 @@ function toggleSelect() {
         <div class="min-w-0">
           <h2 class="font-display text-3xl leading-none break-words">{{ row.label }}</h2>
           <p v-if="row.name" class="text-ink-2 mt-1.5 truncate text-xs">{{ row.ip }}</p>
-          <p class="text-ink-2 mt-1.5 flex items-center gap-1.5 text-xs">
-            <i class="size-1.5 shrink-0 rounded-full border" :class="row.active ? 'bg-ink border-ink' : 'border-ink-3'" aria-hidden="true" />
-            <template v-if="row.active">{{ t('client.activeNow') }}</template>
-            <template v-else-if="row.lastQuery">{{ t('client.lastQuery') }} <time :datetime="new Date(row.lastQuery).toISOString()" v-tip="dateTime(row.lastQuery, locale)">{{ relTime(row.lastQuery, locale) }}</time></template>
+          <p v-if="row.active" class="text-ink-2 mt-1.5 flex items-center gap-1.5 text-xs">
+            <i class="bg-ink border-ink size-1.5 shrink-0 rounded-full border" aria-hidden="true" />{{ t('client.activeNow') }}
           </p>
         </div>
         <button ref="closeBtn" class="btn-ico" :aria-label="t('drawer.close')" v-tip="t('drawer.close')" @click="store.openClient(null)"><Icon name="close" class="size-4" /></button>
@@ -82,7 +80,7 @@ function toggleSelect() {
       </button>
 
       <!-- lo que Pi-hole sabe del dispositivo; lo ausente no se muestra -->
-      <dl class="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
+      <dl class="grid grid-cols-[7.75rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
         <template v-if="row.mac">
           <dt class="text-ink-3">{{ t('client.mac') }}</dt>
           <dd class="break-all select-all">{{ row.mac }}</dd>

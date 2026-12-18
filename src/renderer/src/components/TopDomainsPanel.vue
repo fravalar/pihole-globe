@@ -24,7 +24,7 @@ const state = computed(() => {
 <template>
   <Panel :title="t('top.title')" icon="shieldok" :state="state" :empty-text="store.filter.clients.length ? t('filters.noData') : mode === 'blocked' ? t('top.emptyBlocked') : t('top.emptyAllowed')" :rows="5">
     <template #actions>
-      <ViewTag />
+      <ViewTag compact />
       <div class="flex gap-1" role="group" :aria-label="t('top.title')">
         <button v-for="m in (['blocked', 'allowed'] as const)" :key="m" class="chip h-6 px-2 text-2xs" :style="{ '--c': m === 'blocked' ? 'var(--color-mint)' : 'var(--color-ink)' }" :aria-pressed="mode === m" @click="mode = m">{{ t('top.' + m) }}</button>
       </div>
