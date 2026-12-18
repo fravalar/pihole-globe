@@ -7,25 +7,29 @@ import { GAUGE_COLORS } from './catalog'
 import { int, pct, short } from './fmt'
 import Icon from './Icon.vue'
 import { vTip } from './tip'
+import ViewTag from './ViewTag.vue'
 
 const { t, locale } = useI18n()
 const store = useFeedStore()
 const emit = defineEmits<{ settings: [] }>()
 
-const s = computed(() => store.summary)
+/** vistas filtradas: con clientes elegidos, las cifras son las de esos clientes */
+const s = computed(() => store.viewSummary)
+const filtered = computed(() => store.filter.clients.length > 0)
 /** cargando: esqueleto; sin datos por error de conexión: guion */
 const loading = computed(() => store.phase === 'loading')
 const na = computed(() => !s.value && store.phase === 'error')
-const level = computed(() => store.threat.level)
+const level = computed(() => store.viewThreat.level)
 const known = computed(() => !loading.value && !na.value)
-const cachePct = computed(() => (s.value && s.value.total ? (s.value.cached / s.value.total) * 100 : 0))
+const cached = computed(() => store.summary?.cached ?? 0)
+const cachePct = computed(() => (store.summary && store.summary.total ? (cached.value / store.summary.total) * 100 : 0))
 
 const cells = computed(() => [
-  { key: 'queries', icon: 'chart', color: '', value: int(s.value?.total ?? 0, locale.value), sub: t('kpi.queriesSub', { n: (store.qpsNow || s.value?.qps || 0).toFixed(1) }), sk: 'w-28' },
+  { key: 'queries', icon: 'chart', color: '', value: int(s.value?.total ?? 0, locale.value), sub: t('kpi.queriesSub', { n: (store.viewQpsNow || s.value?.qps || 0).toFixed(1) }), sk: 'w-28' },
   { key: 'blockedPct', icon: 'block', color: 'text-mint', value: (s.value?.percentBlocked ?? 0).toFixed(1) + '%', sub: t('kpi.blockedSub', { n: int(s.value?.blocked ?? 0, locale.value) }), sk: 'w-24' },
-  { key: 'clients', icon: 'users', color: '', value: int(s.value?.activeClients ?? 0, locale.value), sub: t('kpi.clientsSub'), sk: 'w-16' },
+  { key: 'clients', icon: 'users', color: '', value: int(s.value?.clients ?? 0, locale.value), sub: filtered.value ? t('kpi.clientsSubFiltered') : t('kpi.clientsSub'), sk: 'w-16' },
   { key: 'domains', icon: 'globe', color: '', value: short(s.value?.uniqueDomains ?? 0, locale.value), sub: t('kpi.domainsSub'), sk: 'w-24' },
-  { key: 'cache', icon: 'cached', color: '', value: int(s.value?.cached ?? 0, locale.value), sub: t('kpi.cacheSub', { p: pct(cachePct.value) }), sk: 'w-24' },
+  { key: 'cache', icon: 'cached', color: '', value: filtered.value ? '–' : int(cached.value, locale.value), sub: filtered.value ? t('kpi.cacheNa') : t('kpi.cacheSub', { p: pct(cachePct.value) }), sk: 'w-24' },
 ])
 
 const connKey = computed(() => ({ idle: 'idle', connecting: 'connecting', ok: 'ok', 'auth-failed': 'authFailed', unreachable: 'unreachable', 'cert-untrusted': 'certUntrusted', error: 'error' })[store.conn])
@@ -55,9 +59,12 @@ const connIcon = computed(() => (store.conn === 'ok' ? 'pulse' : store.isError ?
     <!-- conexión y ajustes -->
     <div class="bg-ground flex flex-col items-end justify-between gap-2 px-4 py-3">
       <button class="btn-ico" :aria-expanded="store.settingsOpen" aria-controls="settings-panel" :aria-label="store.settingsOpen ? t('settings.close') : t('settings.open')" v-tip="store.settingsOpen ? t('settings.close') : t('settings.open')" @click="emit('settings')"><Icon name="sliders" class="size-[18px]" /></button>
-      <p class="flex items-center gap-1.5 text-2xs whitespace-nowrap" :class="store.isError ? 'font-medium text-ink' : 'text-ink-2'" role="status">
-        <Icon :name="connIcon" class="size-3.5" :class="store.conn === 'connecting' ? 'blink' : ''" />{{ t('conn.' + connKey) }}
-      </p>
+      <div class="flex flex-col items-end gap-1.5">
+        <ViewTag />
+        <p class="flex items-center gap-1.5 text-2xs whitespace-nowrap" :class="store.isError ? 'font-medium text-ink' : 'text-ink-2'" role="status">
+          <Icon :name="connIcon" class="size-3.5" :class="store.conn === 'connecting' ? 'blink' : ''" />{{ t('conn.' + connKey) }}
+        </p>
+      </div>
     </div>
   </header>
 </template>

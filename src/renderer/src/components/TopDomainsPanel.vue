@@ -5,13 +5,14 @@ import { useFeedStore } from '../stores/feed'
 import { int } from './fmt'
 import Panel from './Panel.vue'
 import { vTip } from './tip'
+import ViewTag from './ViewTag.vue'
 
 /** Top de dominios con selector bloqueados / permitidos (en pantallas bajas no caben los dos a la vez). */
 const { t, locale } = useI18n()
 const store = useFeedStore()
 const mode = ref<'blocked' | 'allowed'>('blocked')
 
-const list = computed(() => (mode.value === 'blocked' ? store.topBlocked : store.topAllowed).slice(0, 6))
+const list = computed(() => (mode.value === 'blocked' ? store.viewTopBlocked : store.viewTopAllowed).slice(0, 6))
 const max = computed(() => Math.max(1, ...list.value.map((d) => d.count)))
 const state = computed(() => {
   if (store.phase === 'loading') return 'loading'
@@ -21,8 +22,9 @@ const state = computed(() => {
 </script>
 
 <template>
-  <Panel :title="t('top.title')" icon="shieldok" :state="state" :empty-text="mode === 'blocked' ? t('top.emptyBlocked') : t('top.emptyAllowed')" :rows="5">
+  <Panel :title="t('top.title')" icon="shieldok" :state="state" :empty-text="store.filter.clients.length ? t('filters.noData') : mode === 'blocked' ? t('top.emptyBlocked') : t('top.emptyAllowed')" :rows="5">
     <template #actions>
+      <ViewTag />
       <div class="flex gap-1" role="group" :aria-label="t('top.title')">
         <button v-for="m in (['blocked', 'allowed'] as const)" :key="m" class="chip h-6 px-2 text-2xs" :style="{ '--c': m === 'blocked' ? 'var(--color-mint)' : 'var(--color-ink)' }" :aria-pressed="mode === m" @click="mode = m">{{ t('top.' + m) }}</button>
       </div>

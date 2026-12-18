@@ -4,8 +4,9 @@ import { useI18n } from 'vue-i18n'
 import GlobeView from '../globe/GlobeView.vue'
 import { useFeedStore } from '../stores/feed'
 import { CATEGORIES, CATEGORY } from './catalog'
+import ClientDrawer from './ClientDrawer.vue'
 import CountryDrawer from './CountryDrawer.vue'
-import { countryName } from './fmt'
+import { countryName, int } from './fmt'
 import Icon from './Icon.vue'
 import { vTip } from './tip'
 
@@ -20,13 +21,37 @@ const filter = computed(() => ({ clients: store.filter.clients, category: store.
 onMounted(() => store.setGlobeSink((e) => globe.value?.pushEvent(e)))
 onBeforeUnmount(() => store.setGlobeSink(undefined))
 
-const chips = computed(() => {
-  const out: { key: string; label: string; clear: () => void }[] = []
-  if (store.filter.clients.length) out.push({ key: 'client', label: t('globe.filterClient') + ' ' + store.filter.clients[0] + (store.filter.clients.length > 1 ? ' +' + (store.filter.clients.length - 1) : ''), clear: () => store.clearClients() })
-  if (store.filter.category) out.push({ key: 'category', label: t('cat.' + store.filter.category), clear: () => store.toggleCategory(store.filter.category!) })
+/** Chips de clientes: los primeros se nombran; el resto se resume en "+N más". */
+const MAX_CLIENT_CHIPS = 4
+const clientChips = computed(() => store.selectedClients.slice(0, MAX_CLIENT_CHIPS))
+const clientsMore = computed(() => Math.max(0, store.selectedClients.length - MAX_CLIENT_CHIPS))
+const otherChips = computed(() => {
+  const out: { key: string; label: string; icon?: string; color?: string; clear: () => void }[] = []
+  const c = store.filter.category
+  if (c) out.push({ key: 'category', label: t('cat.' + c), icon: CATEGORY[c].icon, color: CATEGORY[c].color, clear: () => store.toggleCategory(c) })
   if (store.filter.cc) out.push({ key: 'cc', label: t('globe.filterCountry') + ' ' + countryName(store.filter.cc, locale.value), clear: () => store.closeDrawer() })
   return out
 })
+const chipCount = computed(() => store.selectedClients.length + otherChips.value.length)
+
+/** Resumen de la selección de clientes: dispositivos · consultas · % bloqueadas (totales de Pi-hole si los hay). */
+const summary = computed(() => {
+  const v = store.viewSummary
+  if (!store.filter.clients.length || !v) return null
+  const nClients = store.selectedClients.length || v.clients
+  return {
+    text: t('filters.summary', {
+      clients: t('plural.clients', { n: int(nClients, locale.value) }, nClients),
+      queries: t('plural.queries', { n: int(v.total, locale.value) }, v.total),
+      pct: v.percentBlocked.toFixed(1),
+    }),
+    tip: v.fromPihole ? t('filters.fromPihole') : t('filters.fromSession'),
+  }
+})
+
+// la barra inferior se aparta de los cajones abiertos para seguir a la vista
+const drawerLeft = computed(() => !!store.openedClient)
+const drawerRight = computed(() => !!store.selected || !!store.filter.cc)
 </script>
 
 <template>
@@ -73,28 +98,43 @@ const chips = computed(() => {
       <Icon name="refresh" class="blink size-4" />{{ t('globe.connecting') }}
     </p>
 
-    <!-- geolocalización desactivada -->
-    <div v-if="!store.geoEnabled" class="bg-ground/90 border-ink/30 absolute bottom-3 left-3 z-10 max-w-[17rem] rounded-lg border p-3">
-      <p class="flex items-center gap-2 text-xs"><Icon name="globe" class="text-ink-2 size-4 shrink-0" />{{ t('globe.geoOffTitle') }}</p>
-      <p class="hint mt-1">{{ t('globe.geoOffBody') }}</p>
-      <button class="btn mt-2 w-full" @click="emit('settings')"><Icon name="sliders" class="size-4" />{{ t('globe.geoOffAction') }}</button>
-    </div>
-    <!-- leyenda -->
-    <div v-else class="bg-ground/80 border-line pointer-events-none absolute bottom-3 left-3 z-10 max-w-[20rem] space-y-1 rounded-lg border p-2.5 text-2xs" role="group" :aria-label="t('globe.legendTitle')">
-      <p class="text-ink-2 flex items-center gap-2"><span class="border-mint size-2.5 shrink-0 rounded-full border-2" />{{ t('globe.legendBlocked') }}</p>
-      <p class="text-ink-2 flex items-center gap-2"><span class="border-ink/70 size-2.5 shrink-0 rounded-full border-2" />{{ t('globe.legendAllowed') }}</p>
-      <p class="text-ink-2 flex items-center gap-2"><span class="bg-accent size-2.5 shrink-0 rounded-full" />{{ t('globe.legendGrave') }}</p>
-      <p class="text-ink-3 flex items-center gap-2"><Icon name="home" class="size-2.5 shrink-0" />{{ t('globe.legendHome') }}</p>
+    <!-- abajo: filtros activos y leyenda; se desplazan para no quedar bajo los cajones -->
+    <div class="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex flex-col items-start gap-2 transition-[padding] duration-200 ease-out" :style="{ paddingLeft: drawerLeft ? 'min(20rem, 100%)' : undefined, paddingRight: drawerRight ? 'min(20rem, 100%)' : undefined }">
+      <!-- filtros activos -->
+      <div v-if="store.hasFilter" class="bg-ground/90 border-line pointer-events-auto max-w-full rounded-lg border p-2" role="group" :aria-label="t('globe.activeFilters')">
+        <p v-if="summary" class="mb-1.5 px-1 text-xs" v-tip="summary.tip" tabindex="0">{{ summary.text }}</p>
+        <ul class="flex flex-wrap items-center gap-1.5">
+          <li v-for="c in clientChips" :key="c.key">
+            <button class="chip h-7 max-w-[11rem] gap-1.5 pr-2 pl-2 text-2xs" :aria-label="t('globe.clearFilter', { name: c.label })" v-tip="t('globe.clearFilter', { name: c.label })" @click="store.toggleClient(c.ip, true)">
+              <Icon name="monitor" class="size-3.5 shrink-0" /><span class="truncate">{{ c.label }}</span><Icon name="close" class="size-3 shrink-0" />
+            </button>
+          </li>
+          <li v-if="clientsMore" class="text-ink-2 px-1 text-2xs">{{ t('filters.more', { n: clientsMore }) }}</li>
+          <li v-for="c in otherChips" :key="c.key">
+            <button class="chip h-7 gap-1.5 pr-2 pl-2 text-2xs" :aria-label="t('globe.clearFilter', { name: c.label })" v-tip="t('globe.clearFilter', { name: c.label })" @click="c.clear()">
+              <Icon v-if="c.icon" :name="c.icon" class="size-3.5 shrink-0" :style="{ color: c.color }" />{{ c.label }}<Icon name="close" class="size-3 shrink-0" />
+            </button>
+          </li>
+          <li v-if="chipCount > 1"><button class="chip h-7 px-2.5 text-2xs" @click="store.clearFilters()">{{ t('filters.clearAll') }}</button></li>
+        </ul>
+      </div>
+
+      <!-- geolocalización desactivada -->
+      <div v-if="!store.geoEnabled" class="bg-ground/90 border-ink/30 pointer-events-auto max-w-[17rem] rounded-lg border p-3">
+        <p class="flex items-center gap-2 text-xs"><Icon name="globe" class="text-ink-2 size-4 shrink-0" />{{ t('globe.geoOffTitle') }}</p>
+        <p class="hint mt-1">{{ t('globe.geoOffBody') }}</p>
+        <button class="btn mt-2 w-full" @click="emit('settings')"><Icon name="sliders" class="size-4" />{{ t('globe.geoOffAction') }}</button>
+      </div>
+      <!-- leyenda -->
+      <div v-else class="bg-ground/80 border-line max-w-[20rem] space-y-1 rounded-lg border p-2.5 text-2xs" role="group" :aria-label="t('globe.legendTitle')">
+        <p class="text-ink-2 flex items-center gap-2"><span class="border-mint size-2.5 shrink-0 rounded-full border-2" />{{ t('globe.legendBlocked') }}</p>
+        <p class="text-ink-2 flex items-center gap-2"><span class="border-ink/70 size-2.5 shrink-0 rounded-full border-2" />{{ t('globe.legendAllowed') }}</p>
+        <p class="text-ink-2 flex items-center gap-2"><span class="bg-accent size-2.5 shrink-0 rounded-full" />{{ t('globe.legendGrave') }}</p>
+        <p class="text-ink-3 flex items-center gap-2"><Icon name="home" class="size-2.5 shrink-0" />{{ t('globe.legendHome') }}</p>
+      </div>
     </div>
 
-    <!-- filtros activos -->
-    <ul v-if="chips.length" class="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 gap-1.5" :aria-label="t('globe.activeFilters')">
-      <li v-for="c in chips" :key="c.key">
-        <button class="chip" :aria-label="t('globe.clearFilter', { name: c.label })" v-tip="t('globe.clearFilter', { name: c.label })" @click="c.clear()">{{ c.label }}<Icon name="close" class="size-3.5" /></button>
-      </li>
-      <li v-if="chips.length > 1"><button class="chip" @click="store.clearFilters()">{{ t('globe.clearAll') }}</button></li>
-    </ul>
-
+    <ClientDrawer />
     <CountryDrawer />
   </div>
 </template>

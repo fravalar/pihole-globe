@@ -103,6 +103,7 @@ export default {
     fromSession: 'Estimado con las consultas vistas en esta sesión',
     more: '+{n} más',
     clearAll: 'Limpiar todo',
+    noData: 'Los clientes elegidos aún no han generado tráfico desde que abriste la app.',
   },
   client: {
     title: 'Cliente',
@@ -140,7 +141,7 @@ export default {
     results: 'Pi-holes encontrados',
     creating: 'Creando…',
     createError: 'No se pudo crear el perfil. Prueba a configurarlo a mano.',
-    next: 'Si tu Pi-hole tiene contraseña, añádela en ajustes.',
+    next: 'Si tu Pi-hole tiene contraseña, podrás añadirla justo después en ajustes.',
   },
   top: {
     title: 'Top dominios',

@@ -105,6 +105,7 @@ const en: typeof es = {
     fromSession: 'Estimated from the queries seen in this session',
     more: '+{n} more',
     clearAll: 'Clear all',
+    noData: 'The chosen clients have not generated traffic since you opened the app.',
   },
   client: {
     title: 'Client',
@@ -142,7 +143,7 @@ const en: typeof es = {
     results: 'Pi-holes found',
     creating: 'Creating…',
     createError: 'Could not create the profile. Try setting it up by hand.',
-    next: 'If your Pi-hole has a password, add it in settings.',
+    next: 'If your Pi-hole has a password, you can add it right after in settings.',
   },
   top: {
     title: 'Top domains',

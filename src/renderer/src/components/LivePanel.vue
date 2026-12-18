@@ -7,6 +7,7 @@ import { clock } from './fmt'
 import Icon from './Icon.vue'
 import Panel from './Panel.vue'
 import { vTip } from './tip'
+import ViewTag from './ViewTag.vue'
 
 const { t } = useI18n()
 const store = useFeedStore()
@@ -35,6 +36,7 @@ const clientLabel = (c: string, n: string | null) => n || c
 <template>
   <Panel :title="t('live.title')" icon="pulse" :state="state" :hint="t('live.hint')" :rows="5" class="min-h-0 flex-1">
     <template #actions>
+      <ViewTag />
       <span v-if="store.paused" class="flex items-center gap-1 rounded-full border border-ink/40 px-2 py-0.5 text-2xs"><Icon name="pause" class="size-3" />{{ t('live.paused') }}</span>
     </template>
     <template #empty>
