@@ -126,10 +126,9 @@ export interface DiscoveredPihole {
 }
 
 export interface AppSettings {
-  /** p. ej. http://192.168.1.33:8082 (legado: lo sustituyen `profiles`/`activeProfileId`; rama feature/perfiles lo retira) */
-  piholeUrl: string
-  /** perfiles de Pi-hole (rama feature/perfiles los rellena y migra desde `piholeUrl`) */
+  /** Pi-holes a los que conectar (1 a MAX_PROFILES). Las contraseñas van aparte, cifradas por perfil. */
   profiles: PiholeProfile[]
+  /** id del perfil con el que se conecta; siempre existe en `profiles` */
   activeProfileId: string
   /** lat/lon de tu casa: destino de los arcos */
   home: { lat: number; lon: number; label: string }
@@ -140,7 +139,6 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  piholeUrl: 'http://192.168.1.33:8082',
   profiles: [{ id: 'default', name: 'Pi-hole', url: 'http://192.168.1.33:8082', apiVersion: 'auto', tlsFingerprint: null }],
   activeProfileId: 'default',
   home: { lat: 39.47, lon: -0.38, label: 'ES' },
@@ -176,21 +174,6 @@ export const IPC = {
   discoverCancel: 'pihole:discover-cancel',
 } as const
 
-/**
- * Métodos nuevos de perfiles/TLS/descubrimiento. Aditivo a propósito: la rama feature/perfiles los
- * fusiona en `PreloadApi` (y sustituye `testConnection` por `testProfile`) cuando cablea preload e IPC.
- */
-export interface PreloadProfilesApi {
-  /** profileId omitido = perfil activo */
-  testProfile(profileId?: string): Promise<TestResult>
-  saveProfile(profile: Partial<PiholeProfile> & Pick<PiholeProfile, 'url'>): Promise<AppSettings>
-  removeProfile(id: string): Promise<AppSettings>
-  selectProfile(id: string): Promise<AppSettings>
-  trustCert(profileId: string, fingerprint: string): Promise<AppSettings>
-  discover(): Promise<DiscoveredPihole[]>
-  cancelDiscover(): Promise<void>
-}
-
 /** API expuesta por el preload en `window.api`. */
 export interface PreloadApi {
   getSettings(): Promise<AppSettings>
@@ -198,7 +181,19 @@ export interface PreloadApi {
   /** profileId omitido = perfil activo */
   setPassword(password: string, profileId?: string): Promise<void>
   hasPassword(profileId?: string): Promise<boolean>
-  testConnection(): Promise<ConnectionState>
+  /** prueba un perfil (omitido = activo): estado, versión detectada y, si el certificado no es fiable, su huella */
+  testProfile(profileId?: string): Promise<TestResult>
+  /** crea (sin `id`) o actualiza un perfil; la huella TLS solo se fija con `trustCert`. Devuelve los ajustes. */
+  saveProfile(profile: Partial<Omit<PiholeProfile, 'tlsFingerprint'>> & Pick<PiholeProfile, 'url'>): Promise<AppSettings>
+  /** no se puede borrar el último perfil */
+  removeProfile(id: string): Promise<AppSettings>
+  /** cambia el perfil activo y reconecta */
+  selectProfile(id: string): Promise<AppSettings>
+  /** el usuario confirma la huella del certificado; main solo la guarda si coincide con la que ve en ese momento */
+  trustCert(profileId: string, fingerprint: string): Promise<AppSettings>
+  /** barrido de la red local en busca de Pi-holes */
+  discover(): Promise<DiscoveredPihole[]>
+  cancelDiscover(): Promise<void>
   onConnectionState(cb: (s: ConnectionState) => void): () => void
   onFeedEvent(cb: (e: FeedEvent) => void): () => void
   startFeed(): Promise<void>

@@ -37,4 +37,4 @@ export const isGrave = (category: CategoryId, sev: Sev) => CATEGORY[category].gr
 /** Tramos del medidor de amenaza, de menta (tranquilo) a acento (grave). */
 export const GAUGE_COLORS = ['#5eead4', '#d9d4c5', '#f2c14e', '#ff8a3d', '#ff5a1f']
 
-export const CONN_ERRORS: ConnectionState[] = ['auth-failed', 'unreachable', 'error']
+export const CONN_ERRORS: ConnectionState[] = ['auth-failed', 'unreachable', 'cert-untrusted', 'error']

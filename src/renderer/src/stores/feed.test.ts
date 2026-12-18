@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import type { ConnectionState, FeedEvent, FeedSource, PreloadApi, Summary } from '../../../shared/types'
+import type { ConnectionState, FeedEvent, FeedSource, PreloadApi, Summary, TestResult } from '../../../shared/types'
 import { DEFAULT_SETTINGS } from '../../../shared/types'
 import { useFeedStore, type Bridge } from './feed'
 
@@ -11,7 +11,10 @@ const ev = (id: number, over: Partial<FeedEvent> = {}, outcome: 'blocked' | 'all
 
 const SUMMARY: Summary = { total: 10, blocked: 3, percentBlocked: 30, uniqueDomains: 5, activeClients: 2, cached: 1, qps: 1 }
 
-function makeBridge(over: { summary?: () => Promise<Summary>; test?: () => Promise<ConnectionState> } = {}) {
+const OK_RESULT: TestResult = { state: 'ok', version: 'v6', cert: null }
+const PROFILE_B = { id: '22222222-2222-4222-8222-222222222222', name: 'Raspberry', url: 'http://10.0.0.9', apiVersion: 'v5' as const, tlsFingerprint: null }
+
+function makeBridge(over: { summary?: () => Promise<Summary>; test?: () => Promise<TestResult> } = {}) {
   let emit: (e: FeedEvent) => void = () => {}
   let connCb: (s: ConnectionState) => void = () => {}
   const source: FeedSource = {
@@ -25,12 +28,23 @@ function makeBridge(over: { summary?: () => Promise<Summary>; test?: () => Promi
     getSettings: () => Promise.resolve({ ...DEFAULT_SETTINGS }),
     hasPassword: () => Promise.resolve(false),
     onConnectionState: (cb: (s: ConnectionState) => void) => { connCb = cb; return () => {} },
-    testConnection: over.test ?? (() => Promise.resolve('ok' as ConnectionState)),
+    testProfile: over.test ?? (() => Promise.resolve(OK_RESULT)),
     setSettings: (p: object) => Promise.resolve({ ...DEFAULT_SETTINGS, ...p }),
-    setPassword: () => Promise.resolve(),
+    setPassword: vi.fn(() => Promise.resolve()),
+    saveProfile: vi.fn((p: { id?: string; name?: string; url: string }) => {
+      const profiles = p.id
+        ? DEFAULT_SETTINGS.profiles.map((q) => (q.id === p.id ? { ...q, ...p } : q))
+        : [...DEFAULT_SETTINGS.profiles, PROFILE_B]
+      return Promise.resolve({ ...DEFAULT_SETTINGS, profiles })
+    }),
+    selectProfile: vi.fn((id: string) => Promise.resolve({ ...DEFAULT_SETTINGS, profiles: [...DEFAULT_SETTINGS.profiles, PROFILE_B], activeProfileId: id })),
+    removeProfile: vi.fn(() => Promise.resolve({ ...DEFAULT_SETTINGS })),
+    trustCert: vi.fn(() => Promise.resolve({ ...DEFAULT_SETTINGS })),
+    discover: vi.fn(() => Promise.resolve([])),
+    cancelDiscover: vi.fn(() => Promise.resolve()),
   } as unknown as PreloadApi
   const bridge: Bridge = { api, source }
-  return { bridge, push: (e: FeedEvent) => emit(e), conn: (s: ConnectionState) => connCb(s) }
+  return { api, bridge, push: (e: FeedEvent) => emit(e), conn: (s: ConnectionState) => connCb(s) }
 }
 
 describe('feed store', () => {
@@ -120,5 +134,83 @@ describe('feed store', () => {
     b.conn('unreachable')
     await s.retry()
     expect(s.conn).toBe('ok')
+  })
+
+  it('cert-untrusted cuenta como error de conexión', () => {
+    const s = useFeedStore()
+    const b = makeBridge()
+    s.attach(b.bridge)
+    b.conn('cert-untrusted')
+    expect(s.isError).toBe(true)
+  })
+
+  it('testProfile propaga el estado y devuelve el resultado completo', async () => {
+    const s = useFeedStore()
+    const cert = { fingerprint: 'ab'.repeat(32), subject: 'CN=pi.hole', validTo: '2031-01-01T00:00:00.000Z' }
+    const b = makeBridge({ test: () => Promise.resolve({ state: 'cert-untrusted', version: null, cert }) })
+    s.attach(b.bridge)
+    await vi.advanceTimersByTimeAsync(10)
+    const r = await s.testProfile()
+    expect(r.cert).toEqual(cert)
+    expect(s.conn).toBe('cert-untrusted')
+  })
+
+  it('un fallo al probar queda como error', async () => {
+    const s = useFeedStore()
+    s.attach(makeBridge({ test: () => Promise.reject(new Error('x')) }).bridge)
+    await vi.advanceTimersByTimeAsync(10)
+    expect((await s.testProfile()).state).toBe('error')
+    expect(s.conn).toBe('error')
+  })
+
+  it('cambiar de perfil activo vacía los datos de la sesión y reconecta', async () => {
+    const s = useFeedStore()
+    const b = makeBridge()
+    s.attach(b.bridge)
+    await vi.advanceTimersByTimeAsync(10)
+    b.push(ev(1, { category: 'malware' }))
+    await vi.advanceTimersByTimeAsync(300)
+    expect(s.live).toHaveLength(1)
+    await s.selectProfile(PROFILE_B.id)
+    expect(s.settings.activeProfileId).toBe(PROFILE_B.id)
+    expect(s.activeProfile.name).toBe('Raspberry')
+    expect(s.live).toHaveLength(0)
+    expect(s.events).toBe(0)
+    expect(s.catCounts.malware).toBe(0)
+    expect(b.api.selectProfile).toHaveBeenCalledWith(PROFILE_B.id)
+  })
+
+  it('seleccionar el perfil ya activo no hace nada', async () => {
+    const s = useFeedStore()
+    const b = makeBridge()
+    s.attach(b.bridge)
+    await vi.advanceTimersByTimeAsync(10)
+    await s.selectProfile('default')
+    expect(b.api.selectProfile).not.toHaveBeenCalled()
+  })
+
+  it('saveProfile devuelve el id del perfil nuevo; la contraseña se guarda por perfil', async () => {
+    const s = useFeedStore()
+    const b = makeBridge()
+    s.attach(b.bridge)
+    await vi.advanceTimersByTimeAsync(10)
+    const id = await s.saveProfile({ name: 'Raspberry', url: 'http://10.0.0.9' })
+    expect(id).toBe(PROFILE_B.id)
+    await s.savePassword('secreto', id!)
+    expect(b.api.setPassword).toHaveBeenCalledWith('secreto', PROFILE_B.id)
+    expect(s.hasPassword).toBe(false) // la contraseña es de otro perfil, no del activo
+  })
+
+  it('editar la URL del perfil activo vacía los datos; renombrarlo no', async () => {
+    const s = useFeedStore()
+    const b = makeBridge()
+    s.attach(b.bridge)
+    await vi.advanceTimersByTimeAsync(10)
+    b.push(ev(1))
+    await vi.advanceTimersByTimeAsync(300)
+    await s.saveProfile({ id: 'default', name: 'Casa', url: DEFAULT_SETTINGS.profiles[0]!.url })
+    expect(s.live).toHaveLength(1)
+    await s.saveProfile({ id: 'default', name: 'Casa', url: 'http://192.168.1.99' })
+    expect(s.live).toHaveLength(0)
   })
 })

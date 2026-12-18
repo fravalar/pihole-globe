@@ -1,7 +1,7 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { IPC } from '../shared/types'
 import type { PiholeService } from './service'
-import { validatePassword, type SettingsStore } from './settings'
+import type { SettingsStore } from './settings'
 
 /** El renderer no es de confianza: todo argumento se valida aquí. */
 export function validateLimit(value: unknown, max = 100): number {
@@ -33,13 +33,16 @@ export function registerIpc(deps: IpcDeps): () => void {
 
   handle(IPC.settingsGet, () => settings.get())
   handle(IPC.settingsSet, (patch) => service.applySettings(patch))
-  handle(IPC.passwordSet, async (password) => {
-    settings.setPassword(validatePassword(password))
-    // Otra contraseña = otra sesión: se cierra la anterior y se reconecta.
-    await service.reset({ client: true })
-  })
-  handle(IPC.passwordHas, () => settings.hasPassword())
-  handle(IPC.connectionTest, () => service.testConnection())
+  // Los validadores de contraseña e ids viven en el servicio/almacén: un único sitio, también para estos canales.
+  handle(IPC.passwordSet, (password, profileId) => service.setPassword(password, profileId))
+  handle(IPC.passwordHas, (profileId) => service.hasPassword(profileId))
+  handle(IPC.connectionTest, (profileId) => service.testProfile(profileId))
+  handle(IPC.profileSave, (profile) => service.saveProfile(profile))
+  handle(IPC.profileRemove, (id) => service.removeProfile(id))
+  handle(IPC.profileSelect, (id) => service.selectProfile(id))
+  handle(IPC.trustCert, (profileId, fingerprint) => service.trustCert(profileId, fingerprint))
+  handle(IPC.discover, () => service.discover())
+  handle(IPC.discoverCancel, () => { service.cancelDiscover() })
   handle(IPC.feedStart, () => { service.startFeed() })
   handle(IPC.feedStop, () => { service.stopFeed() })
   handle(IPC.summary, () => service.summary())
@@ -49,6 +52,7 @@ export function registerIpc(deps: IpcDeps): () => void {
 
   const channels = [
     IPC.settingsGet, IPC.settingsSet, IPC.passwordSet, IPC.passwordHas, IPC.connectionTest,
+    IPC.profileSave, IPC.profileRemove, IPC.profileSelect, IPC.trustCert, IPC.discover, IPC.discoverCancel,
     IPC.feedStart, IPC.feedStop, IPC.summary, IPC.topBlocked, IPC.topAllowed, IPC.clients,
   ]
   return () => { for (const c of channels) ipcMain.removeHandler(c) }

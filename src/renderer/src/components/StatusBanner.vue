@@ -10,10 +10,13 @@ const store = useFeedStore()
 const emit = defineEmits<{ settings: [] }>()
 
 const message = computed(() => {
-  if (store.conn === 'auth-failed') return t('banner.authFailed')
-  if (store.conn === 'unreachable') return t('banner.unreachable', { url: store.settings.piholeUrl })
+  const p = store.activeProfile
+  if (store.conn === 'auth-failed') return t('banner.authFailed', { name: p.name })
+  if (store.conn === 'unreachable') return t('banner.unreachable', { name: p.name, url: p.url })
+  if (store.conn === 'cert-untrusted') return t('banner.certUntrusted', { name: p.name })
   return t('banner.error')
 })
+const certIssue = computed(() => store.conn === 'cert-untrusted')
 const retrying = computed(() => store.conn === 'connecting')
 </script>
 
@@ -22,7 +25,7 @@ const retrying = computed(() => store.conn === 'connecting')
     <Icon name="alert" class="size-5 shrink-0" />
     <p class="min-w-0 flex-1">{{ message }}</p>
     <button class="btn" @click="store.retry()"><Icon name="refresh" class="size-4" />{{ t('banner.retry') }}</button>
-    <button class="btn" @click="emit('settings')"><Icon name="sliders" class="size-4" />{{ t('banner.openSettings') }}</button>
+    <button class="btn" @click="emit('settings')"><Icon :name="certIssue ? 'shield' : 'sliders'" class="size-4" />{{ certIssue ? t('banner.reviewCert') : t('banner.openSettings') }}</button>
   </div>
   <div v-else-if="retrying && store.loaded" class="sr-only" role="status">{{ t('conn.connecting') }}</div>
 </template>

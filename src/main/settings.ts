@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { AppSettings } from '@shared/types'
-import { DEFAULT_SETTINGS } from '../shared/types'
+import type { ApiVersionSetting, AppSettings, PiholeProfile } from '@shared/types'
+import { DEFAULT_SETTINGS, MAX_PROFILES } from '../shared/types'
 
 /** Subconjunto de `safeStorage` de Electron que necesitamos (inyectable para tests). */
 export interface SecretCipher {
@@ -11,9 +12,14 @@ export interface SecretCipher {
 }
 
 const SETTINGS_FILE = 'settings.json'
-/** Contraseña cifrada con safeStorage, en fichero aparte; nunca se serializa junto a los ajustes. */
-const PASSWORD_FILE = 'pihole-password.bin'
+/** Fichero de contraseña de versiones anteriores (una sola contraseña); se migra al perfil 'default'. */
+const LEGACY_PASSWORD_FILE = 'pihole-password.bin'
 const MAX_PASSWORD_LENGTH = 256
+const MAX_NAME_LENGTH = 40
+const DEFAULT_PROFILE_ID = 'default'
+/** 'default' (migrado) o uuid v4/v7... en minúsculas: nada que permita `..`, `/` ni `\` en el nombre del fichero. */
+const PROFILE_ID_RE = /^(?:default|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/
+const API_VERSIONS: readonly ApiVersionSetting[] = ['auto', 'v5', 'v6']
 
 export class SettingsError extends Error {}
 
@@ -32,20 +38,93 @@ export function validatePiholeUrl(value: unknown): string {
   return url.origin
 }
 
+/**
+ * Huella SHA-256 de un certificado: 64 hex en minúsculas, o null si no lo es. Acepta también el formato con
+ * dos puntos (`AA:BB:...`). Copia local con el mismo comportamiento que la de feature/tls-pin; la integración
+ * las unifica.
+ */
+export function normalizeFingerprint(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const v = value.trim().toLowerCase()
+  if (/^[0-9a-f]{64}$/.test(v)) return v
+  if (/^(?:[0-9a-f]{2}:){31}[0-9a-f]{2}$/.test(v)) return v.replaceAll(':', '')
+  return null
+}
+
+export function isProfileId(value: unknown): value is string {
+  return typeof value === 'string' && PROFILE_ID_RE.test(value)
+}
+
+/** Id de perfil recibido del renderer o del disco; lanza si no tiene la forma esperada. */
+export function validateProfileId(value: unknown): string {
+  if (!isProfileId(value)) throw new SettingsError('Identificador de perfil no válido')
+  return value
+}
+
+/** Lo mismo, pero `undefined` (= perfil activo) también es válido. */
+export function validateOptionalProfileId(value: unknown): string | undefined {
+  return value === undefined ? undefined : validateProfileId(value)
+}
+
+function validateName(value: unknown): string {
+  if (typeof value !== 'string') throw new SettingsError('Nombre de perfil no válido')
+  const name = value.trim()
+  if (name.length < 1 || name.length > MAX_NAME_LENGTH || /[\u0000-\u001f\u007f]/.test(name)) {
+    throw new SettingsError(`El nombre debe tener entre 1 y ${MAX_NAME_LENGTH} caracteres`)
+  }
+  return name
+}
+
+function validateApiVersion(value: unknown): ApiVersionSetting {
+  if (typeof value !== 'string' || !API_VERSIONS.includes(value as ApiVersionSetting)) {
+    throw new SettingsError('Versión de API no válida')
+  }
+  return value as ApiVersionSetting
+}
+
+function validateFingerprint(value: unknown): string | null {
+  if (value === null || value === undefined) return null
+  const fp = normalizeFingerprint(value)
+  if (!fp) throw new SettingsError('Huella de certificado no válida')
+  return fp
+}
+
+/** Valida un perfil completo (p. ej. leído del disco). `tlsFingerprint` ausente = null. */
+export function validateProfile(value: unknown): PiholeProfile {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new SettingsError('Perfil no válido')
+  const p = value as Record<string, unknown>
+  return {
+    id: validateProfileId(p['id']),
+    name: validateName(p['name']),
+    url: validatePiholeUrl(p['url']),
+    apiVersion: validateApiVersion(p['apiVersion']),
+    tlsFingerprint: validateFingerprint(p['tlsFingerprint']),
+  }
+}
+
 function isFiniteNumber(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v)
+}
+
+function cloneSettings(s: AppSettings): AppSettings {
+  return { ...s, home: { ...s.home }, profiles: s.profiles.map((p) => ({ ...p })) }
+}
+
+function defaultSettings(): AppSettings {
+  return cloneSettings(DEFAULT_SETTINGS)
 }
 
 /**
  * Valida un parche parcial (viene del renderer: no es de confianza) y lo aplica sobre `current`.
  * Las claves desconocidas se descartan; los valores fuera de rango lanzan SettingsError.
+ * Los perfiles NO se tocan aquí (`profiles`, `activeProfileId` y el legado `piholeUrl` se ignoran): tienen
+ * sus propias operaciones (`saveProfile`, `removeProfile`, `selectProfile`, `setTlsFingerprint`).
  */
 export function applySettingsPatch(current: AppSettings, patch: unknown): AppSettings {
   if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) throw new SettingsError('Ajustes no válidos')
   const p = patch as Record<string, unknown>
-  const next: AppSettings = { ...current, home: { ...current.home } }
+  const next = cloneSettings(current)
 
-  if (p['piholeUrl'] !== undefined) next.piholeUrl = validatePiholeUrl(p['piholeUrl'])
   if (p['geoEnabled'] !== undefined) {
     if (typeof p['geoEnabled'] !== 'boolean') throw new SettingsError('geoEnabled debe ser booleano')
     next.geoEnabled = p['geoEnabled']
@@ -71,6 +150,23 @@ export function applySettingsPatch(current: AppSettings, patch: unknown): AppSet
   return next
 }
 
+/** Perfiles de un settings.json: se descartan los inválidos y los ids repetidos; nunca queda vacío. */
+function sanitizeProfiles(raw: unknown): PiholeProfile[] {
+  const out: PiholeProfile[] = []
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (out.length >= MAX_PROFILES) break
+      try {
+        const p = validateProfile(item)
+        if (!out.some((q) => q.id === p.id)) out.push(p)
+      } catch {
+        // perfil corrupto o editado a mano: se ignora
+      }
+    }
+  }
+  return out.length > 0 ? out : DEFAULT_SETTINGS.profiles.map((p) => ({ ...p }))
+}
+
 export function validatePassword(value: unknown): string {
   if (typeof value !== 'string' || value.length === 0 || value.length > MAX_PASSWORD_LENGTH) {
     throw new SettingsError('Contraseña no válida')
@@ -78,18 +174,42 @@ export function validatePassword(value: unknown): string {
   return value
 }
 
+/** Datos editables de un perfil. La huella TLS no está: solo cambia con `setTlsFingerprint`. */
+export interface ProfileInput {
+  id?: unknown
+  name?: unknown
+  url?: unknown
+  apiVersion?: unknown
+}
+
 export interface SettingsStore {
   get(): AppSettings
+  /** perfil por id (omitido = activo); undefined si no existe */
+  getProfile(profileId?: string): PiholeProfile | undefined
+  /** ajustes generales (no perfiles); ver `applySettingsPatch` */
   set(patch: unknown): AppSettings
-  setPassword(password: unknown): void
+  /** Crea (sin `id`) o actualiza un perfil. La huella TLS se conserva, salvo que cambie la URL (entonces se borra). */
+  saveProfile(input: unknown): AppSettings
+  /** Borra un perfil y su contraseña. No se puede borrar el último. */
+  removeProfile(id: unknown): AppSettings
+  selectProfile(id: unknown): AppSettings
+  /** fingerprint null = dejar de fijar la huella */
+  setTlsFingerprint(profileId: unknown, fingerprint: unknown): AppSettings
+  /** profileId omitido = perfil activo */
+  setPassword(password: unknown, profileId?: unknown): void
   /** Solo para uso interno del main (el cliente de Pi-hole); nunca se expone por IPC. */
-  getPassword(): string | null
-  hasPassword(): boolean
+  getPassword(profileId?: string): string | null
+  hasPassword(profileId?: string): boolean
 }
 
 export function createSettingsStore(opts: { dir: string; cipher: SecretCipher }): SettingsStore {
   const settingsPath = join(opts.dir, SETTINGS_FILE)
-  const passwordPath = join(opts.dir, PASSWORD_FILE)
+  const legacyPasswordPath = join(opts.dir, LEGACY_PASSWORD_FILE)
+
+  /** Ruta de la contraseña de un perfil; el id se valida contra el patrón (sin path traversal). */
+  function passwordPath(id: string): string {
+    return join(opts.dir, `pihole-password-${validateProfileId(id)}.bin`)
+  }
 
   function writeAtomic(path: string, data: string | Buffer): void {
     mkdirSync(opts.dir, { recursive: true })
@@ -98,44 +218,151 @@ export function createSettingsStore(opts: { dir: string; cipher: SecretCipher })
     renameSync(tmp, path)
   }
 
-  function load(): AppSettings {
-    if (!existsSync(settingsPath)) return { ...DEFAULT_SETTINGS, home: { ...DEFAULT_SETTINGS.home } }
+  /** `pihole-password.bin` (ajustes antiguos) pasa a ser la contraseña del perfil 'default'. */
+  function migrateLegacyPassword(): void {
+    if (!existsSync(legacyPasswordPath)) return
     try {
-      const raw: unknown = JSON.parse(readFileSync(settingsPath, 'utf8'))
-      return applySettingsPatch(DEFAULT_SETTINGS, raw)
+      const target = passwordPath(DEFAULT_PROFILE_ID)
+      // rename es atómico en el mismo directorio y conserva los permisos del fichero.
+      if (!existsSync(target)) renameSync(legacyPasswordPath, target)
+      else rmSync(legacyPasswordPath, { force: true })
     } catch {
-      // Fichero corrupto o editado a mano: se vuelve a los valores por defecto.
-      return { ...DEFAULT_SETTINGS, home: { ...DEFAULT_SETTINGS.home } }
+      // Sin permisos de escritura: se queda el fichero antiguo y se reintenta en el siguiente arranque.
     }
+  }
+
+  function load(): AppSettings {
+    let raw: unknown = null
+    if (existsSync(settingsPath)) {
+      try {
+        raw = JSON.parse(readFileSync(settingsPath, 'utf8'))
+      } catch {
+        // Fichero corrupto o editado a mano: se vuelve a los valores por defecto.
+      }
+    }
+    const obj: Record<string, unknown> = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
+
+    let next = defaultSettings()
+    try {
+      next = applySettingsPatch(next, obj)
+    } catch {
+      // algún valor general inválido: se conservan los perfiles pero no el resto
+    }
+
+    const legacyUrl = obj['piholeUrl']
+    if (obj['profiles'] === undefined && typeof legacyUrl === 'string') {
+      // Migración desde la versión de un solo Pi-hole.
+      let url = DEFAULT_SETTINGS.profiles[0]!.url
+      try { url = validatePiholeUrl(legacyUrl) } catch { /* URL inválida: se usa la de por defecto */ }
+      next.profiles = [{ id: DEFAULT_PROFILE_ID, name: 'Pi-hole', url, apiVersion: 'auto', tlsFingerprint: null }]
+      next.activeProfileId = DEFAULT_PROFILE_ID
+      migrateLegacyPassword()
+      try { writeAtomic(settingsPath, JSON.stringify(next, null, 2)) } catch { /* se repite al guardar */ }
+      return next
+    }
+
+    next.profiles = sanitizeProfiles(obj['profiles'])
+    const wanted = obj['activeProfileId']
+    next.activeProfileId = next.profiles.some((p) => p.id === wanted) ? (wanted as string) : next.profiles[0]!.id
+    // Un settings.json corrupto ya no tiene piholeUrl, pero la contraseña antigua sigue siendo del perfil por defecto.
+    if (next.profiles.some((p) => p.id === DEFAULT_PROFILE_ID)) migrateLegacyPassword()
+    return next
   }
 
   let current = load()
 
+  const snapshot = (): AppSettings => cloneSettings(current)
+  const persist = (): void => writeAtomic(settingsPath, JSON.stringify(current, null, 2))
+  const find = (id: string): PiholeProfile | undefined => current.profiles.find((p) => p.id === id)
+  const resolveId = (id?: string): string => id ?? current.activeProfileId
+  const requireProfile = (id: unknown): PiholeProfile => {
+    const p = find(validateProfileId(id))
+    if (!p) throw new SettingsError('El perfil no existe')
+    return p
+  }
+
+  /** Ids ya usados (en memoria): un uuid repetido es prácticamente imposible, pero se comprueba. */
+  function newId(): string {
+    let id = randomUUID()
+    while (find(id)) id = randomUUID()
+    return id
+  }
+
   return {
-    get: () => ({ ...current, home: { ...current.home } }),
+    get: snapshot,
+    getProfile(profileId) {
+      const p = find(resolveId(profileId))
+      return p ? { ...p } : undefined
+    },
     set(patch) {
       current = applySettingsPatch(current, patch)
-      writeAtomic(settingsPath, JSON.stringify(current, null, 2))
-      return { ...current, home: { ...current.home } }
+      persist()
+      return snapshot()
     },
-    setPassword(password) {
+    saveProfile(input) {
+      if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new SettingsError('Perfil no válido')
+      const i = input as ProfileInput
+      const name = validateName(i.name)
+      const url = validatePiholeUrl(i.url)
+      const apiVersion = validateApiVersion(i.apiVersion ?? 'auto')
+      if (i.id === undefined) {
+        if (current.profiles.length >= MAX_PROFILES) throw new SettingsError(`Máximo ${MAX_PROFILES} perfiles`)
+        current.profiles.push({ id: newId(), name, url, apiVersion, tlsFingerprint: null })
+      } else {
+        const old = requireProfile(i.id)
+        const idx = current.profiles.indexOf(old)
+        // Una huella fijada vale para un servidor concreto: si cambia la URL deja de valer.
+        current.profiles[idx] = { id: old.id, name, url, apiVersion, tlsFingerprint: url === old.url ? old.tlsFingerprint : null }
+      }
+      persist()
+      return snapshot()
+    },
+    removeProfile(id) {
+      const target = requireProfile(id)
+      if (current.profiles.length <= 1) throw new SettingsError('No se puede borrar el último perfil')
+      current.profiles = current.profiles.filter((p) => p !== target)
+      if (current.activeProfileId === target.id) current.activeProfileId = current.profiles[0]!.id
+      persist()
+      rmSync(passwordPath(target.id), { force: true })
+      return snapshot()
+    },
+    selectProfile(id) {
+      current.activeProfileId = requireProfile(id).id
+      persist()
+      return snapshot()
+    },
+    setTlsFingerprint(profileId, fingerprint) {
+      const old = requireProfile(profileId)
+      const fp = validateFingerprint(fingerprint)
+      current.profiles[current.profiles.indexOf(old)] = { ...old, tlsFingerprint: fp }
+      persist()
+      return snapshot()
+    },
+    setPassword(password, profileId) {
       const pw = validatePassword(password)
+      const profile = profileId === undefined ? requireProfile(current.activeProfileId) : requireProfile(profileId)
       if (!opts.cipher.isEncryptionAvailable()) {
         // Sin cifrado del sistema no se guarda nada en disco.
         throw new SettingsError('El cifrado del sistema no está disponible: no se puede guardar la contraseña')
       }
-      writeAtomic(passwordPath, opts.cipher.encryptString(pw))
+      writeAtomic(passwordPath(profile.id), opts.cipher.encryptString(pw))
     },
-    getPassword() {
-      if (!existsSync(passwordPath) || !opts.cipher.isEncryptionAvailable()) return null
+    getPassword(profileId) {
+      const id = resolveId(profileId)
+      if (!isProfileId(id) || !find(id)) return null
+      const path = passwordPath(id)
+      if (!existsSync(path) || !opts.cipher.isEncryptionAvailable()) return null
       try {
-        return opts.cipher.decryptString(readFileSync(passwordPath))
+        return opts.cipher.decryptString(readFileSync(path))
       } catch {
         // Fichero ilegible (p. ej. otro usuario del SO): se trata como "sin contraseña".
-        rmSync(passwordPath, { force: true })
+        rmSync(path, { force: true })
         return null
       }
     },
-    hasPassword: () => existsSync(passwordPath),
+    hasPassword(profileId) {
+      const id = resolveId(profileId)
+      return isProfileId(id) && !!find(id) && existsSync(passwordPath(id))
+    },
   }
 }
