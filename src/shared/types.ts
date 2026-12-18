@@ -106,7 +106,7 @@ export interface PiholeProfile {
   id: string
   /** nombre visible, máx. 40 caracteres */
   name: string
-  /** origen http(s)://host[:puerto] */
+  /** origen http(s)://host[:puerto]; '' = perfil sin configurar (no se conecta) */
   url: string
   apiVersion: ApiVersionSetting
   /** huella SHA-256 del certificado fijado (64 hex en minúsculas, sin ':'); null = solo certificados válidos */
@@ -154,10 +154,15 @@ export interface AppSettings {
   lang: 'es' | 'en'
 }
 
+/**
+ * Valores de fábrica, sin datos de nadie: el perfil no tiene URL (primer arranque = sin configurar, estado `idle`)
+ * y `home` es el marcador "sin elegir" (0,0, '—'). El proceso main deduce `home` del sistema operativo
+ * (zona horaria/locale) la primera vez; los ajustes ya guardados por el usuario se respetan tal cual.
+ */
 export const DEFAULT_SETTINGS: AppSettings = {
-  profiles: [{ id: 'default', name: 'Pi-hole', url: 'http://192.168.1.33:8082', apiVersion: 'auto', tlsFingerprint: null }],
+  profiles: [{ id: 'default', name: 'Pi-hole', url: '', apiVersion: 'auto', tlsFingerprint: null }],
   activeProfileId: 'default',
-  home: { lat: 39.47, lon: -0.38, label: 'ES' },
+  home: { lat: 0, lon: 0, label: '—' },
   geoEnabled: true,
   pollMs: 2000,
   lang: 'es',
