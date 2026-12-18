@@ -21,6 +21,8 @@ export interface GlobeSceneOpts {
   countryName: (cc: string) => string
   /** texto del tooltip de una etiqueta: "ES: 12 consultas" */
   labelText: (cc: string | 'home', n: number) => string
+  /** texto de la etiqueta del destino de los arcos (traducido) */
+  homeName: () => string
 }
 
 const DIST = 3.7
@@ -182,7 +184,7 @@ export class GlobeScene {
     this.homeDot.frustumCulled = false
     this.scene.add(this.homeDot)
     this.disposables.push(homeGeo, homeMat)
-    this.homeLabel = this.makeLabel('home', 'CASA')
+    this.homeLabel = this.makeLabel('home', this.opts.homeName())
     this.setHome()
 
     // arcos

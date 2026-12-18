@@ -71,7 +71,8 @@ export function arcVisibility(f: ArcFilter, a: Pick<Arc, 'client' | 'category' |
 /** Igual que `arcVisibility`, pero estricto: true solo si el arco cumple los tres criterios. */
 export const matchesFilter = (f: ArcFilter, a: Pick<Arc, 'client' | 'category' | 'cc'>): boolean => arcVisibility(f, a) === 1
 
-export const HOME_DEFAULT: LatLon = { lat: 39.47, lon: -0.38 }
+/** solo si nadie indica el destino (demo del globo): los ajustes del usuario mandan */
+export const HOME_DEFAULT: LatLon = { lat: 0, lon: 0 }
 
 /**
  * Modelo fino del globo: convierte FeedEvent en arcos (origen = geo del evento, destino = casa).

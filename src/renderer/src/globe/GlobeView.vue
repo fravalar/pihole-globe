@@ -8,6 +8,7 @@ import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { CategoryId, FeedEvent } from '@shared/types'
 import { DEFAULT_TOKENS } from './catalog'
 import { GlobeScene } from './GlobeScene'
+import { i18n } from '../i18n'
 import { GlobeModel, HOME_DEFAULT } from './model'
 
 export interface GlobeFilter {
@@ -55,8 +56,14 @@ function token(name: string, fallback: string): string {
 }
 
 let regions: Intl.DisplayNames | null = null
-try { regions = new Intl.DisplayNames(['es'], { type: 'region' }) } catch { regions = null }
-const countryName = (cc: string): string => { try { return regions?.of(cc) ?? cc } catch { return cc } }
+const locale = (): string => i18n.global.locale.value
+let regionsLang = ''
+const countryName = (cc: string): string => {
+  try {
+    if (regionsLang !== locale()) { regionsLang = locale(); regions = new Intl.DisplayNames([regionsLang], { type: 'region' }) }
+    return regions?.of(cc) ?? cc
+  } catch { return cc }
+}
 
 onMounted(() => {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -70,7 +77,8 @@ onMounted(() => {
     reduced,
     onPickCountry: (cc) => emit('pickCountry', cc),
     countryName,
-    labelText: (cc, n) => (cc === 'home' ? `Casa: ${n} consultas` : `${countryName(cc)}: ${n} consultas`),
+    homeName: () => i18n.global.t('globe.home'),
+    labelText: (cc, n) => `${cc === 'home' ? i18n.global.t('globe.homeLong') : countryName(cc)}: ${i18n.global.t('plural.queries', { n }, n)}`,
   })
   s.filter = { ...props.filter, clients: props.filter.clients.slice() }
   s.paused = props.paused

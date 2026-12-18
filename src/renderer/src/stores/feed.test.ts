@@ -420,6 +420,7 @@ describe('feed store', () => {
 
     it('needsSetup refleja un perfil sin URL', async () => {
       const { s } = await setup()
+      s.settings = { ...s.settings, profiles: [{ ...s.settings.profiles[0]!, url: 'http://pihole.test' }] }
       expect(s.needsSetup).toBe(false)
       s.settings = { ...s.settings, profiles: [{ ...s.settings.profiles[0]!, url: '' }] }
       expect(s.needsSetup).toBe(true)

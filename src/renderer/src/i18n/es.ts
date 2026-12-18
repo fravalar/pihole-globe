@@ -171,6 +171,8 @@ export default {
   },
   globe: {
     aria: 'Globo 3D con las consultas DNS en tiempo real',
+    home: 'CASA',
+    homeLong: 'Casa',
     filterGroup: 'Filtrar por categoría',
     controls: 'Controles del globo',
     pause: 'Pausar (Espacio)',

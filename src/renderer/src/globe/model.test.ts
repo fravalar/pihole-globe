@@ -12,8 +12,8 @@ function ev(o: Partial<{ cc: string | null; lat: number | null; lon: number | nu
 }
 
 describe('mapeo FeedEvent a arco', () => {
-  it('origen = geo del evento, destino = casa (España por defecto)', () => {
-    const m = new GlobeModel()
+  it('origen = geo del evento, destino = casa indicada', () => {
+    const m = new GlobeModel({ lat: 39.47, lon: -0.38 })
     const a = m.ingest(ev({ lat: 35.7, lon: 139.7, cc: 'JP' }))!
     expect(a.from).toEqual({ lat: 35.7, lon: 139.7 })
     expect(a.cc).toBe('JP')

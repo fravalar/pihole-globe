@@ -173,6 +173,8 @@ const en: typeof es = {
   },
   globe: {
     aria: '3D globe with live DNS queries',
+    home: 'HOME',
+    homeLong: 'Home',
     filterGroup: 'Filter by category',
     controls: 'Globe controls',
     pause: 'Pause (Space)',

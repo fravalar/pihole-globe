@@ -57,7 +57,7 @@ const drawerRight = computed(() => !!store.selected || !!store.filter.cc)
 <template>
   <div class="@container relative min-w-0 overflow-clip">
     <div class="absolute inset-0" role="img" :aria-label="t('globe.aria')">
-      <GlobeView ref="globe" class="size-full" :filter="filter" :paused="store.paused" :speed="store.speed" :rotate="store.rotate" @pick-country="store.pickCountry" />
+      <GlobeView ref="globe" class="size-full" :home="store.settings.home" :filter="filter" :paused="store.paused" :speed="store.speed" :rotate="store.rotate" @pick-country="store.pickCountry" />
     </div>
 
     <!-- filtros por categoría: color + glifo + texto -->
