@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { join } from 'node:path'
 import type { ApiVersionSetting, AppSettings, PiholeProfile } from '@shared/types'
 import { DEFAULT_SETTINGS, MAX_PROFILES } from '../shared/types'
+import { normalizeFingerprint as normalizeFp } from './pihole/tls'
 
 /** Subconjunto de `safeStorage` de Electron que necesitamos (inyectable para tests). */
 export interface SecretCipher {
@@ -38,17 +39,9 @@ export function validatePiholeUrl(value: unknown): string {
   return url.origin
 }
 
-/**
- * Huella SHA-256 de un certificado: 64 hex en minúsculas, o null si no lo es. Acepta también el formato con
- * dos puntos (`AA:BB:...`). Copia local con el mismo comportamiento que la de feature/tls-pin; la integración
- * las unifica.
- */
+/** Huella SHA-256 de un certificado (64 hex en minúsculas) o null. Acepta cualquier valor: el renderer no es de confianza. */
 export function normalizeFingerprint(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const v = value.trim().toLowerCase()
-  if (/^[0-9a-f]{64}$/.test(v)) return v
-  if (/^(?:[0-9a-f]{2}:){31}[0-9a-f]{2}$/.test(v)) return v.replaceAll(':', '')
-  return null
+  return typeof value === 'string' ? normalizeFp(value) : null
 }
 
 export function isProfileId(value: unknown): value is string {

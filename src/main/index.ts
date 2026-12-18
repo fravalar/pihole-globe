@@ -6,6 +6,10 @@ import { IPC } from '../shared/types'
 import type { ConnectionState, FeedEvent } from '../shared/types'
 import { createGeoService } from './geo'
 import { registerIpc } from './ipc'
+import { detectVersion } from './pihole/detect'
+import { discoverPiholes } from './pihole/discover'
+import { createPinnedManager } from './pihole/pinnedManager'
+import { fetchCertInfo } from './pihole/tls'
 import { PiholeService } from './service'
 import { createSettingsStore } from './settings'
 
@@ -73,6 +77,7 @@ function createWindow(): void {
 }
 
 let service: PiholeService | null = null
+let pinned: ReturnType<typeof createPinnedManager> | null = null
 let quitting = false
 
 // Identidad propia en Windows: la barra de tareas agrupa y muestra el icono de la app, no el de electron.exe.
@@ -84,8 +89,19 @@ void app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler(() => false)
 
   const settings = createSettingsStore({ dir: app.getPath('userData'), cipher: safeStorage })
+  pinned = createPinnedManager()
+  const pinnedMgr = pinned
   service = new PiholeService({
     settings,
+    // Versión (v5/v6), certificado con huella fijada y barrido de la LAN (solo al pulsar "Detectar").
+    detectVersion: (url, o) => detectVersion(url, o),
+    getFetch: pinnedMgr.getFetch,
+    fetchCertInfo: (url) => fetchCertInfo(url),
+    discover: (signal) => discoverPiholes({
+      signal,
+      detect: (url, o) => detectVersion(url, { timeoutMs: o.timeoutMs }),
+      detectInsecure: (url, o) => pinnedMgr.detectInsecure(url, { timeoutMs: o.timeoutMs }),
+    }),
     sendState: (s: ConnectionState) => sendToRenderer(IPC.connectionState, s),
     sendEvent: (e: FeedEvent) => sendToRenderer(IPC.feedEvent, e),
     createGeo: createGeoService,
@@ -106,5 +122,5 @@ app.on('before-quit', (e) => {
   if (quitting || !service) return
   e.preventDefault()
   quitting = true
-  void Promise.race([service.dispose(), new Promise((r) => setTimeout(r, 3000))]).finally(() => app.quit())
+  void Promise.race([service.dispose(), new Promise((r) => setTimeout(r, 3000))]).finally(() => { pinned?.dispose(); app.quit() })
 })

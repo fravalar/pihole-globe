@@ -4,13 +4,16 @@ import type {
 } from '@shared/types'
 import type { GeoOptions, GeoService } from './geo'
 import type { PiholeApi, PiholeApiOptions } from './pihole/api'
-import { PiholeClient, PiholeError } from './pihole/client'
+import { PiholeError } from './pihole/client'
+import { createPiholeApi } from './pihole/factory'
+import { detectVersion } from './pihole/detect'
 import { PiholeFeed, type FeedClient } from './pihole/feed'
 import { normalizeFingerprint, SettingsError, validateOptionalProfileId, validatePassword, validateProfileId, type SettingsStore } from './settings'
 
-/** Opciones de `detectVersion` (la implementación real vive en la rama feature/pihole-v5). */
+/** Opciones de `detectVersion` (ver pihole/detect.ts). */
 export interface DetectVersionOptions {
   fetchImpl?: typeof fetch
+  timeoutMs?: number
 }
 
 export interface PiholeServiceDeps {
@@ -23,9 +26,9 @@ export interface PiholeServiceDeps {
   log?: (msg: string) => void
 
   // Puntos de inyección de otras ramas; todos opcionales, con un valor por defecto que ya funciona con v6.
-  /** Crea el cliente de una versión. Por defecto: `PiholeClient` (v6); v5 falla hasta que se cablee `createPiholeApi` (feature/pihole-v5). */
+  /** Crea el cliente de una versión. Por defecto: `createPiholeApi` (v6 o v5). */
   createApi?: (version: PiholeApiVersion, opts: PiholeApiOptions) => PiholeApi
-  /** Detecta la versión de un Pi-hole con `apiVersion: 'auto'`. Por defecto: 'v6'. Lanza PiholeError si no responde. */
+  /** Detecta la versión de un Pi-hole con `apiVersion: 'auto'`. Por defecto: `detectVersion`. Lanza PiholeError si no responde. */
   detectVersion?: (url: string, opts: DetectVersionOptions) => Promise<PiholeApiVersion>
   /** fetch del perfil (p. ej. con huella TLS fijada). Por defecto undefined = fetch global. */
   getFetch?: (profile: PiholeProfile) => typeof fetch | undefined
@@ -35,10 +38,7 @@ export interface PiholeServiceDeps {
   discover?: (signal: AbortSignal) => Promise<DiscoveredPihole[]>
 }
 
-const defaultCreateApi = (version: PiholeApiVersion, opts: PiholeApiOptions): PiholeApi => {
-  if (version === 'v5') throw new PiholeError('error', 'El cliente de Pi-hole v5 no está disponible en esta versión de la app')
-  return new PiholeClient(opts)
-}
+const defaultCreateApi = (version: PiholeApiVersion, opts: PiholeApiOptions): PiholeApi => createPiholeApi(version, opts)
 
 /**
  * Ciclo de vida de cliente + geo + feed del perfil activo. Se reconstruye cuando cambian el perfil, su URL,
@@ -70,7 +70,7 @@ export class PiholeService {
     const key = this.versionKey(profile)
     const cached = fresh ? undefined : this.versions.get(key)
     if (cached) return cached
-    const detect = this.d.detectVersion ?? (async () => 'v6' as const)
+    const detect = this.d.detectVersion ?? detectVersion
     const version = await detect(profile.url, { fetchImpl: this.d.getFetch?.(profile) })
     this.versions.set(key, version)
     return version

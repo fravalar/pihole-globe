@@ -51,6 +51,8 @@ function makeService(over: Partial<PiholeServiceDeps> = {}) {
     sendEvent: () => {},
     createGeo: () => ({ lookup: async () => ({ cc: null, lat: null, lon: null, approx: false }), dispose: () => {} }),
     createApi,
+    // Sin red real: 'auto' se resuelve a v6 salvo que el test pase otra cosa.
+    detectVersion: async () => 'v6',
     ...over,
   })
   return { service, createApi }
@@ -355,14 +357,15 @@ describe('descubrimiento', () => {
   })
 })
 
-describe('v5 sin cliente cableado', () => {
-  it('con el createApi por defecto, una versión v5 falla con error controlado', async () => {
+describe('createApi por defecto', () => {
+  it('una versión v5 crea el cliente v5 (no el v6)', async () => {
     const service = new PiholeService({
       settings, sendState: (s) => states.push(s), sendEvent: () => {},
       createGeo: () => ({ lookup: async () => ({ cc: null, lat: null, lon: null, approx: false }), dispose: () => {} }),
+      detectVersion: async () => 'v5',
     })
-    settings.saveProfile({ id: 'default', name: 'P', url: 'http://192.168.1.33:8082', apiVersion: 'v5' })
-    await expect(service.summary()).rejects.toBeInstanceOf(PiholeError)
-    expect((await service.testProfile()).state).toBe('error')
+    settings.saveProfile({ id: 'default', name: 'P', url: 'http://127.0.0.1:9', apiVersion: 'v5' })
+    // el puerto 9 no escucha: llegar a 'unreachable' demuestra que se construyó un cliente y se intentó la red
+    expect((await service.testProfile()).state).toBe('unreachable')
   })
 })

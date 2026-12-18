@@ -22,8 +22,10 @@ export const CERT_REJECT = -3
  * Devuelve null si no son exactamente 32 bytes hexadecimales.
  */
 export function normalizeFingerprint(input: string): string | null {
-  const hex = input.replace(/[\s:]/g, '').toLowerCase()
-  return /^[0-9a-f]{64}$/.test(hex) ? hex : null
+  const v = input.trim().toLowerCase()
+  if (/^[0-9a-f]{64}$/.test(v)) return v
+  // `AA:BB:..` (o con espacios) solo si son exactamente 32 pares.
+  return /^(?:[0-9a-f]{2}[: ]){31}[0-9a-f]{2}$/.test(v) ? v.replace(/[: ]/g, '') : null
 }
 
 /** SHA-256 (hex minúsculas) de un certificado en formato DER. */
