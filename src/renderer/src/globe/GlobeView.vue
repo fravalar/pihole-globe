@@ -11,8 +11,8 @@ import { GlobeScene } from './GlobeScene'
 import { GlobeModel, HOME_DEFAULT } from './model'
 
 export interface GlobeFilter {
-  /** IP de cliente LAN */
-  client: string | null
+  /** IPs de clientes LAN; vacío = todos */
+  clients: string[]
   category: CategoryId | null
   /** país seleccionado (ISO alfa-2) */
   cc: string | null
@@ -72,7 +72,7 @@ onMounted(() => {
     countryName,
     labelText: (cc, n) => (cc === 'home' ? `Casa: ${n} consultas` : `${countryName(cc)}: ${n} consultas`),
   })
-  s.filter = { ...props.filter }
+  s.filter = { ...props.filter, clients: props.filter.clients.slice() }
   s.paused = props.paused
   s.speed = props.speed
   s.setRotate(props.rotate)
@@ -85,7 +85,7 @@ onMounted(() => {
 
 watch(() => props.filter, (f) => {
   if (!scene.value) return
-  scene.value.filter = { ...f }
+  scene.value.filter = { ...f, clients: f.clients.slice() }
   scene.value.setSelected(f.cc)
 }, { deep: true })
 watch(() => props.paused, (v) => { if (scene.value) scene.value.paused = v })

@@ -55,7 +55,7 @@ const RING_STRENGTH: Record<RingTone, number> = { blocked: 1, neutral: 0.4, seve
 /** Globo de consultas DNS: arcos con cometa por categoría, anillos de impacto, actividad por país y etiquetas con nº de consultas. */
 export class GlobeScene {
   /** filtro vigente (lo fija la vista) */
-  filter: ArcFilter = { client: null, category: null, cc: null }
+  filter: ArcFilter = { clients: [], category: null, cc: null }
   /** congela la simulación (la cámara sigue siendo movible) */
   paused = false
   /** giro automático del globo (interruptor del usuario) */

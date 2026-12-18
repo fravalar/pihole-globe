@@ -7,7 +7,7 @@ import GlobeView, { type GlobeFilter } from './GlobeView.vue'
 
 const feed = new MockFeed()
 const globe = ref<InstanceType<typeof GlobeView>>()
-const filter = reactive<GlobeFilter>({ client: null, category: null, cc: null })
+const filter = reactive<GlobeFilter>({ clients: [], category: null, cc: null })
 const paused = ref(false)
 const speed = ref(1)
 const picked = ref<string | null>(null)

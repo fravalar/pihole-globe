@@ -79,12 +79,13 @@ describe('semántica de color', () => {
 
 describe('filtros', () => {
   const a = { client: '192.168.1.10', category: 'ads' as CategoryId, cc: 'US' }
-  const none = { client: null, category: null, cc: null }
+  const none = { clients: [] as string[], category: null, cc: null }
   it('sin filtro, todo visible', () => expect(arcVisibility(none, a)).toBe(1))
   it('cliente y categoría ocultan', () => {
-    expect(arcVisibility({ ...none, client: '192.168.1.99' }, a)).toBe(0)
+    expect(arcVisibility({ ...none, clients: ['192.168.1.99'] }, a)).toBe(0)
     expect(arcVisibility({ ...none, category: 'malware' }, a)).toBe(0)
-    expect(arcVisibility({ ...none, client: a.client, category: 'ads' }, a)).toBe(1)
+    expect(arcVisibility({ ...none, clients: [a.client], category: 'ads' }, a)).toBe(1)
+    expect(arcVisibility({ ...none, clients: ['192.168.1.99', a.client] }, a)).toBe(1)
   })
   it('país atenúa los demás en vez de ocultarlos', () => {
     expect(arcVisibility({ ...none, cc: 'US' }, a)).toBe(1)

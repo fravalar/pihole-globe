@@ -15,14 +15,14 @@ const store = useFeedStore()
 const emit = defineEmits<{ settings: []; fullscreen: [] }>()
 
 const globe = ref<InstanceType<typeof GlobeView>>()
-const filter = computed(() => ({ client: store.filter.client, category: store.filter.category, cc: store.filter.cc }))
+const filter = computed(() => ({ clients: store.filter.clients, category: store.filter.category, cc: store.filter.cc }))
 
 onMounted(() => store.setGlobeSink((e) => globe.value?.pushEvent(e)))
 onBeforeUnmount(() => store.setGlobeSink(undefined))
 
 const chips = computed(() => {
   const out: { key: string; label: string; clear: () => void }[] = []
-  if (store.filter.client) out.push({ key: 'client', label: t('globe.filterClient') + ' ' + store.filter.client, clear: () => store.toggleClient(store.filter.client!) })
+  if (store.filter.clients.length) out.push({ key: 'client', label: t('globe.filterClient') + ' ' + store.filter.clients[0] + (store.filter.clients.length > 1 ? ' +' + (store.filter.clients.length - 1) : ''), clear: () => store.clearClients() })
   if (store.filter.category) out.push({ key: 'category', label: t('cat.' + store.filter.category), clear: () => store.toggleCategory(store.filter.category!) })
   if (store.filter.cc) out.push({ key: 'cc', label: t('globe.filterCountry') + ' ' + countryName(store.filter.cc, locale.value), clear: () => store.closeDrawer() })
   return out
