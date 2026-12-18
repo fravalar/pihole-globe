@@ -33,5 +33,11 @@ export const ICONS: Record<string, string[]> = {
   send: ['M3 11l18-8-8 18-2-8z'],
   plus: ['M12 5v14', 'M5 12h14'],
   search: ['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z', 'M20 20l-4-4'],
+  info: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 11v6', 'M12 7.5h.01'],
+  filter: ['M3 5h18l-7 8v6l-4 2v-8z'],
+  sortDesc: ['M7 4v16', 'M3 16l4 4 4-4', 'M14 6h7', 'M14 11h5', 'M14 16h3'],
+  sortAsc: ['M7 20V4', 'M3 8l4-4 4 4', 'M14 6h3', 'M14 11h5', 'M14 16h7'],
+  chevronDown: ['M6 9l6 6 6-6'],
+  chevronUp: ['M6 15l6-6 6 6'],
   trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13', 'M10 11v6', 'M14 11v6'],
 }
