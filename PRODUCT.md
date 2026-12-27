@@ -2,7 +2,7 @@
 
 ## Qué es
 
-App de escritorio (Windows, Electron) que convierte las consultas DNS del Pi-hole del usuario en un dashboard visual: un globo 3D donde cada consulta es un arco, bloqueada o permitida, más paneles de actividad. Uso doméstico, un solo usuario.
+App de escritorio (Windows, macOS y Linux; Electron) que convierte las consultas DNS del Pi-hole del usuario en un dashboard visual: un globo 3D donde cada consulta es un arco, bloqueada o permitida, más paneles de actividad. Uso doméstico, un solo usuario.
 
 ## Modo
 
@@ -10,7 +10,7 @@ Operate (el usuario monitoriza), con acabado de portfolio. Se deja encendida en 
 
 ## Dirección visual (pinada por el usuario)
 
-Igual que el playground three.js del portfolio (`P:\Personales\portfolio\src\playground\threejs\cyber`): fondo casi negro `#0b0b0d`, tinta crema, acento naranja-rojo, Bebas Neue para cifras y JetBrains Mono para datos, globo de puntos con resplandor. No proponer otro mundo visual.
+Igual que el playground three.js del portfolio del autor: fondo casi negro `#0b0b0d`, tinta crema, acento naranja-rojo, Bebas Neue para cifras y JetBrains Mono para datos, globo de puntos con resplandor. No proponer otro mundo visual.
 
 ## Datos
 

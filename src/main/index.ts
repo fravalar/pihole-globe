@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, safeStorage, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, safeStorage, session, shell } from 'electron'
 import { IPC } from '../shared/types'
 import type { ConnectionState, FeedEvent } from '../shared/types'
 import { createGeoService } from './geo'
@@ -29,9 +29,17 @@ function sendToRenderer(channel: string, payload: unknown): void {
   }
 }
 
-/** Primer .mmdb que haya en data/geo (DB-IP Lite, no se versiona). */
+/**
+ * Primer .mmdb (DB-IP Lite, no se versiona): data/geo en desarrollo, userData/geo si el usuario
+ * pone la suya y, por último, la incluida en el instalador (resources/geo).
+ */
 function findGeoDb(): string | undefined {
-  for (const dir of [join(app.getAppPath(), 'data', 'geo'), join(app.getPath('userData'), 'geo')]) {
+  const dirs = [
+    join(app.getAppPath(), 'data', 'geo'),
+    join(app.getPath('userData'), 'geo'),
+    join(process.resourcesPath, 'geo'),
+  ]
+  for (const dir of dirs) {
     try {
       const f = readdirSync(dir).find((n) => n.endsWith('.mmdb'))
       if (f) return join(dir, f)
@@ -88,7 +96,21 @@ let quitting = false
 // Identidad propia en Windows: la barra de tareas agrupa y muestra el icono de la app, no el de electron.exe.
 app.setAppUserModelId('com.fvalls.piholeglobe')
 
+// El AppRun del AppImage añade --no-sandbox si el sistema no permite user namespaces: no se arranca así.
+const UNSANDBOXED =
+  app.isPackaged && process.platform === 'linux' && app.commandLine.hasSwitch('no-sandbox')
+
 void app.whenReady().then(() => {
+  if (UNSANDBOXED) {
+    dialog.showErrorBox(
+      'Pi-hole Globe',
+      'No se puede usar el sandbox de Chromium y la app no se ejecuta sin él. Instala el paquete .deb.\n\n' +
+        'The Chromium sandbox is unavailable and the app will not run without it. Install the .deb package.',
+    )
+    app.exit(1)
+    return
+  }
+
   // El renderer no necesita ningún permiso del navegador.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
