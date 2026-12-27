@@ -4,7 +4,14 @@ import { createServer, type Server } from 'node:https'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { CERT_OK, CERT_REJECT, decideCert, fetchCertInfo, fingerprintOfDer, normalizeFingerprint } from './tls'
+import {
+  CERT_OK,
+  CERT_REJECT,
+  decideCert,
+  fetchCertInfo,
+  fingerprintOfDer,
+  normalizeFingerprint,
+} from './tls'
 
 const FIX = join(__dirname, '__fixtures__')
 const cert = readFileSync(join(FIX, 'selfsigned.cert.pem'), 'utf8')
@@ -33,7 +40,9 @@ describe('normalizeFingerprint', () => {
 describe('fingerprintOfDer', () => {
   it('es el SHA-256 hex en minúsculas del DER', () => {
     expect(fingerprintOfDer(x509.raw)).toBe(realFp)
-    expect(fingerprintOfDer(Buffer.from('abc'))).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+    expect(fingerprintOfDer(Buffer.from('abc'))).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    )
   })
 })
 
@@ -48,7 +57,9 @@ describe('decideCert', () => {
   })
   it('inválido con pin correcto -> acepta (también en otro formato)', () => {
     expect(decideCert({ chainValid: false, fingerprint: HEX, pin: HEX })).toBe(CERT_OK)
-    expect(decideCert({ chainValid: false, fingerprint: HEX, pin: Array(32).fill('AB').join(':') })).toBe(CERT_OK)
+    expect(
+      decideCert({ chainValid: false, fingerprint: HEX, pin: Array(32).fill('AB').join(':') }),
+    ).toBe(CERT_OK)
   })
   it('inválido con pin distinto o malformado -> rechaza', () => {
     expect(decideCert({ chainValid: false, fingerprint: HEX, pin: other })).toBe(CERT_REJECT)

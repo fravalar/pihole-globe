@@ -4,7 +4,11 @@ import type { Sev } from '@shared/types'
 export const SEV_WEIGHT: Record<Sev, number> = { 1: 0, 2: 0.15, 3: 0.55, 4: 1 }
 
 /** Acumulado de un segundo: consultas, peso de gravedad y bloqueadas. */
-export interface Bin { n: number; w: number; b: number }
+export interface Bin {
+  n: number
+  w: number
+  b: number
+}
 
 export const emptyBin = (): Bin => ({ n: 0, w: 0, b: 0 })
 
@@ -15,7 +19,10 @@ export const emptyBin = (): Bin => ({ n: 0, w: 0, b: 0 })
 export function isSpike(series: number[], recent = 5, factor = 2.5, min = 3): boolean {
   if (series.length < recent * 3) return false
   const tail = series.slice(-recent)
-  const base = series.slice(0, -recent).slice().sort((a, b) => a - b)
+  const base = series
+    .slice(0, -recent)
+    .slice()
+    .sort((a, b) => a - b)
   const median = base[Math.floor(base.length / 2)] ?? 0
   const mean = tail.reduce((a, b) => a + b, 0) / recent
   return mean >= min && mean > Math.max(1, median) * factor
@@ -26,15 +33,22 @@ export function isSpike(series: number[], recent = 5, factor = 2.5, min = 3): bo
  * y 30 % si hay pico anómalo. Sin consultas, 0.
  */
 export function threatScore(bins: Bin[], spike: boolean): number {
-  let n = 0, w = 0, b = 0
-  for (const x of bins) { n += x.n; w += x.w; b += x.b }
+  let n = 0,
+    w = 0,
+    b = 0
+  for (const x of bins) {
+    n += x.n
+    w += x.w
+    b += x.b
+  }
   if (!n) return 0
   const grave = Math.min(1, (w / n) * 2)
   return Math.min(1, 0.5 * grave + 0.2 * (b / n) + (spike ? 0.3 : 0))
 }
 
 /** Nivel 1..5 a partir de la puntuación. */
-export const threatLevel = (score: number): 1 | 2 | 3 | 4 | 5 => Math.min(5, Math.max(1, Math.ceil(score * 5))) as 1 | 2 | 3 | 4 | 5
+export const threatLevel = (score: number): 1 | 2 | 3 | 4 | 5 =>
+  Math.min(5, Math.max(1, Math.ceil(score * 5))) as 1 | 2 | 3 | 4 | 5
 
 /** Desplaza una serie de ventana fija: descarta el más viejo y añade el nuevo. */
 export function pushWindow<T>(arr: T[], v: T, size: number): void {

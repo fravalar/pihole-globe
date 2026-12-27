@@ -44,7 +44,10 @@ function hide(target?: HTMLElement): void {
   if (target && current !== target) return
   clearTimeout(timer)
   current = null
-  if (el?.matches(':popover-open')) { el.classList.remove('gl-tip-on'); el.hidePopover() }
+  if (el?.matches(':popover-open')) {
+    el.classList.remove('gl-tip-on')
+    el.hidePopover()
+  }
 }
 
 function show(target: HTMLElement, text: string): void {
@@ -52,15 +55,25 @@ function show(target: HTMLElement, text: string): void {
   clearTimeout(timer)
   current = target
   if (el?.matches(':popover-open')) place(target, text)
-  else timer = window.setTimeout(() => { if (current === target) place(target, text) }, DELAY)
+  else
+    timer = window.setTimeout(() => {
+      if (current === target) place(target, text)
+    }, DELAY)
 }
 
 /** Tooltip para elementos creados a mano (las etiquetas del globo). Devuelve la función que lo desengancha. */
 export function bindTip(t: HTMLElement, text: () => string): () => void {
-  const enter = (e: PointerEvent) => { if (e.pointerType !== 'touch') show(t, text()) }
+  const enter = (e: PointerEvent) => {
+    if (e.pointerType !== 'touch') show(t, text())
+  }
   const leave = () => hide(t)
   t.addEventListener('pointerenter', enter)
   t.addEventListener('pointerleave', leave)
   t.addEventListener('pointerdown', leave)
-  return () => { hide(t); t.removeEventListener('pointerenter', enter); t.removeEventListener('pointerleave', leave); t.removeEventListener('pointerdown', leave) }
+  return () => {
+    hide(t)
+    t.removeEventListener('pointerenter', enter)
+    t.removeEventListener('pointerleave', leave)
+    t.removeEventListener('pointerdown', leave)
+  }
 }

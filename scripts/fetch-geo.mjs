@@ -48,7 +48,9 @@ async function main() {
     try {
       res = await fetch(url)
     } catch (e) {
-      lastErr = new Error(`No se pudo conectar (${e.cause?.code ?? e.message}). ¿Lo bloquea tu Pi-hole?`)
+      lastErr = new Error(
+        `No se pudo conectar (${e.cause?.code ?? e.message}). ¿Lo bloquea tu Pi-hole?`,
+      )
       continue
     }
     if (!res.ok || !res.body) {

@@ -1,7 +1,8 @@
 /** Formato de cifras según el idioma de la interfaz. */
 export const int = (n: number, loc: string) => Math.round(n).toLocaleString(loc)
 
-export const short = (n: number, loc: string) => new Intl.NumberFormat(loc, { notation: 'compact', maximumFractionDigits: 1 }).format(n)
+export const short = (n: number, loc: string) =>
+  new Intl.NumberFormat(loc, { notation: 'compact', maximumFractionDigits: 1 }).format(n)
 
 export const pct = (n: number, digits = 1) => `${n.toFixed(digits)}%`
 
@@ -22,10 +23,12 @@ export function countryName(cc: string, loc: string): string {
 }
 
 /** Fecha y hora completas según el idioma (para tooltips con el instante exacto). */
-export const dateTime = (ms: number, loc: string) => new Date(ms).toLocaleString(loc, { dateStyle: 'medium', timeStyle: 'medium' })
+export const dateTime = (ms: number, loc: string) =>
+  new Date(ms).toLocaleString(loc, { dateStyle: 'medium', timeStyle: 'medium' })
 
 /** Solo la fecha, según el idioma. */
-export const dateOnly = (ms: number, loc: string) => new Date(ms).toLocaleDateString(loc, { dateStyle: 'medium' })
+export const dateOnly = (ms: number, loc: string) =>
+  new Date(ms).toLocaleDateString(loc, { dateStyle: 'medium' })
 
 /** Tiempo relativo ("hace 3 min"). `now` se inyecta para poder probarlo. */
 export function relTime(ms: number, loc: string, now = Date.now()): string {

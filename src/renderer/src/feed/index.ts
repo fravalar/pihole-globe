@@ -4,7 +4,10 @@ import { IpcFeed } from './ipcFeed'
 import { createWebBridge, readDemo } from './webBridge'
 
 /** Todo lo que la interfaz necesita del exterior: la API del preload y el origen de eventos. */
-export interface Bridge { api: PreloadApi; source: FeedSource }
+export interface Bridge {
+  api: PreloadApi
+  source: FeedSource
+}
 
 const windowApi = (): PreloadApi | undefined => window.api
 
@@ -17,6 +20,7 @@ const windowApi = (): PreloadApi | undefined => window.api
 export function createBridge(): Bridge {
   const real = windowApi()
   if (real?.startFeed) return { api: real, source: new IpcFeed(real) }
-  if (typeof __PIHOLE_DEMO__ !== 'undefined' && __PIHOLE_DEMO__) return createWebBridge(new MockFeed(), readDemo(location.search))
+  if (typeof __PIHOLE_DEMO__ !== 'undefined' && __PIHOLE_DEMO__)
+    return createWebBridge(new MockFeed(), readDemo(location.search))
   throw new Error('window.api no está disponible: el preload no se cargó')
 }

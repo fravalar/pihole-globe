@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, safeStorage, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, safeStorage, session, shell } from 'electron'
 import { IPC } from '../shared/types'
 import type { ConnectionState, FeedEvent } from '../shared/types'
 import { createGeoService } from './geo'
@@ -29,9 +29,17 @@ function sendToRenderer(channel: string, payload: unknown): void {
   }
 }
 
-/** Primer .mmdb que haya en data/geo (DB-IP Lite, no se versiona). */
+/**
+ * Primer .mmdb (DB-IP Lite, no se versiona): data/geo en desarrollo, userData/geo si el usuario
+ * pone la suya y, por último, la incluida en el instalador (resources/geo).
+ */
 function findGeoDb(): string | undefined {
-  for (const dir of [join(app.getAppPath(), 'data', 'geo'), join(app.getPath('userData'), 'geo')]) {
+  const dirs = [
+    join(app.getAppPath(), 'data', 'geo'),
+    join(app.getPath('userData'), 'geo'),
+    join(process.resourcesPath, 'geo'),
+  ]
+  for (const dir of dirs) {
     try {
       const f = readdirSync(dir).find((n) => n.endsWith('.mmdb'))
       if (f) return join(dir, f)
@@ -46,7 +54,11 @@ function findGeoDb(): string | undefined {
  * Icono de la app: build/icon.ico en Windows (nítido en barra de tareas y Alt+Tab), PNG en el resto.
  * app.getAppPath() es la raíz del proyecto tanto en dev (electron-vite) como al ejecutar `electron .` sobre out/.
  */
-const APP_ICON = join(app.getAppPath(), 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png')
+const APP_ICON = join(
+  app.getAppPath(),
+  'build',
+  process.platform === 'win32' ? 'icon.ico' : 'icon.png',
+)
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -84,7 +96,21 @@ let quitting = false
 // Identidad propia en Windows: la barra de tareas agrupa y muestra el icono de la app, no el de electron.exe.
 app.setAppUserModelId('com.fvalls.piholeglobe')
 
+// El AppRun del AppImage añade --no-sandbox si el sistema no permite user namespaces: no se arranca así.
+const UNSANDBOXED =
+  app.isPackaged && process.platform === 'linux' && app.commandLine.hasSwitch('no-sandbox')
+
 void app.whenReady().then(() => {
+  if (UNSANDBOXED) {
+    dialog.showErrorBox(
+      'Pi-hole Globe',
+      'No se puede usar el sandbox de Chromium y la app no se ejecuta sin él. Instala el paquete .deb.\n\n' +
+        'The Chromium sandbox is unavailable and the app will not run without it. Install the .deb package.',
+    )
+    app.exit(1)
+    return
+  }
+
   // El renderer no necesita ningún permiso del navegador.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
@@ -99,11 +125,12 @@ void app.whenReady().then(() => {
     getFetch: pinnedMgr.getFetch,
     onProfileRemoved: pinnedMgr.forget,
     fetchCertInfo: (url) => fetchCertInfo(url),
-    discover: (signal) => discoverPiholes({
-      signal,
-      detect: (url, o) => detectVersion(url, { timeoutMs: o.timeoutMs }),
-      detectInsecure: (url, o) => pinnedMgr.detectInsecure(url, { timeoutMs: o.timeoutMs }),
-    }),
+    discover: (signal) =>
+      discoverPiholes({
+        signal,
+        detect: (url, o) => detectVersion(url, { timeoutMs: o.timeoutMs }),
+        detectInsecure: (url, o) => pinnedMgr.detectInsecure(url, { timeoutMs: o.timeoutMs }),
+      }),
     sendState: (s: ConnectionState) => sendToRenderer(IPC.connectionState, s),
     sendEvent: (e: FeedEvent) => sendToRenderer(IPC.feedEvent, e),
     createGeo: createGeoService,
@@ -114,15 +141,22 @@ void app.whenReady().then(() => {
   registerIpc({ service, settings, isTrustedUrl })
 
   createWindow()
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  })
 })
 
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})
 
 // Al salir se cierra la sesión del Pi-hole (DELETE /api/auth) antes de terminar, con tope de 3 s.
 app.on('before-quit', (e) => {
   if (quitting || !service) return
   e.preventDefault()
   quitting = true
-  void Promise.race([service.dispose(), new Promise((r) => setTimeout(r, 3000))]).finally(() => { pinned?.dispose(); app.quit() })
+  void Promise.race([service.dispose(), new Promise((r) => setTimeout(r, 3000))]).finally(() => {
+    pinned?.dispose()
+    app.quit()
+  })
 })

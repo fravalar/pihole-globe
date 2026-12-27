@@ -5,7 +5,8 @@ const en: typeof es = {
   app: { left: 'Network activity', right: 'Statistics' },
   kpi: {
     threat: 'Threat',
-    threatTip: 'Threat level from 1 to 5 over the last minute: severity of what was seen, block ratio and abnormal traffic spikes',
+    threatTip:
+      'Threat level from 1 to 5 over the last minute: severity of what was seen, block ratio and abnormal traffic spikes',
     threatAria: 'Threat level {n} of 5',
     queries: 'Queries',
     queriesSub: '{n} per second',
@@ -38,8 +39,10 @@ const en: typeof es = {
   },
   banner: {
     authFailed: 'Pi-hole "{name}" rejected the password. Check it in settings.',
-    unreachable: 'Cannot reach Pi-hole "{name}" at {url}. Check that it is on and that the address is correct.',
-    certUntrusted: 'The HTTPS certificate of Pi-hole "{name}" is not trusted. Check its fingerprint in settings and trust it only if it is yours.',
+    unreachable:
+      'Cannot reach Pi-hole "{name}" at {url}. Check that it is on and that the address is correct.',
+    certUntrusted:
+      'The HTTPS certificate of Pi-hole "{name}" is not trusted. Check its fingerprint in settings and trust it only if it is yours.',
     reviewCert: 'Review certificate',
     error: 'Error talking to Pi-hole. The data shown may be out of date.',
     retry: 'Retry',
@@ -57,13 +60,22 @@ const en: typeof es = {
     telemetry: 'Telemetry',
     other: 'Other',
   },
-  sev: { title: 'Severity', hint: 'Severity of this session\'s queries', s1: 'Low', s2: 'Medium', s3: 'High', s4: 'Critical', total: 'queries with severity' },
+  sev: {
+    title: 'Severity',
+    hint: "Severity of this session's queries",
+    s1: 'Low',
+    s2: 'Medium',
+    s3: 'High',
+    s4: 'Critical',
+    total: 'queries with severity',
+  },
   live: {
     title: 'Live',
     hint: 'Client, domain, type and outcome. Click one for details.',
     paused: 'Paused',
     emptyTitle: 'No queries yet.',
-    emptyBody: 'Open a website or run a ping from any device on your network: its DNS queries will show up here.',
+    emptyBody:
+      'Open a website or run a ping from any device on your network: its DNS queries will show up here.',
     filterEmpty: 'No recent query matches the filter.',
     clearFilters: 'Clear filters',
     open: 'Show details for {domain}',
@@ -81,7 +93,13 @@ const en: typeof es = {
     noResults: 'No client matches "{q}".',
     clearSearch: 'Clear search',
     sortBy: 'Sort by',
-    sort: { queries: 'Queries', blocked: 'Blocked', pct: 'Block %', recent: 'Recent', name: 'Name' },
+    sort: {
+      queries: 'Queries',
+      blocked: 'Blocked',
+      pct: 'Block %',
+      recent: 'Recent',
+      name: 'Name',
+    },
     dirDesc: 'High to low. Click to reverse',
     dirAsc: 'Low to high. Click to reverse',
     showAll: 'Show all {n}',
@@ -188,7 +206,8 @@ const en: typeof es = {
     pausedNote: 'The globe and the live list are stopped; counters keep running.',
     connecting: 'Connecting to Pi-hole…',
     emptyTitle: 'No queries yet',
-    emptyBody: 'Pi-hole has not logged any traffic. Open a website or run a ping from a device on your network and the first arc will appear.',
+    emptyBody:
+      'Pi-hole has not logged any traffic. Open a website or run a ping from a device on your network and the first arc will appear.',
     geoOffTitle: 'Geolocation is off',
     geoOffBody: 'Arcs are not drawn because domains are not being located.',
     geoOffAction: 'Turn it on in settings',
@@ -250,7 +269,8 @@ const en: typeof es = {
     apiVersion: 'API version',
     apiAuto: 'Auto',
     apiHint: 'Auto detects whether the Pi-hole is v5 or v6 when connecting.',
-    v5Warning: 'Pi-hole v5 is out of support; categories are approximate and list names are not available.',
+    v5Warning:
+      'Pi-hole v5 is out of support; categories are approximate and list names are not available.',
     remove: 'Delete this Pi-hole',
     removeConfirm: 'Delete "{name}"? Its stored password is removed too.',
     removeYes: 'Yes, delete',
@@ -273,14 +293,17 @@ const en: typeof es = {
     urlHint: 'Read-only: the app only queries. Example: http://pi.hole or http://ip-address:port',
     password: 'API password',
     passwordPh: 'Type to change it',
-    passwordSaved: 'A password is stored (encrypted on this machine). It cannot be read, only replaced.',
+    passwordSaved:
+      'A password is stored (encrypted on this machine). It cannot be read, only replaced.',
     passwordNone: 'No password stored yet.',
     location: 'Arc destination',
-    locationHint: 'Your location, or any place you want as the centre: every arc ends here. Find the place on any map and copy its coordinates.',
+    locationHint:
+      'Your location, or any place you want as the centre: every arc ends here. Find the place on any map and copy its coordinates.',
     latPh: '-90 to 90',
     lonPh: '-180 to 180',
     labelPh: 'Home',
-    homeUnset: 'You have not chosen the arc destination yet: enter the coordinates of your home (or any place you like) and save.',
+    homeUnset:
+      'You have not chosen the arc destination yet: enter the coordinates of your home (or any place you like) and save.',
     lat: 'Latitude',
     lon: 'Longitude',
     label: 'Label',
@@ -312,14 +335,18 @@ const en: typeof es = {
       expired: 'expired',
       trust: 'Trust this certificate',
       trusting: 'Pinning…',
-      trustHint: 'Only this exact fingerprint will be accepted; if the certificate changes you will be warned.',
-      trustError: 'Could not pin the certificate: the server one has changed. Test the connection again.',
-      changed: 'This certificate differs from the one you pinned (fingerprint {fp}…). It may be a legitimate renewal or someone intercepting the connection. Trust it only if you changed it yourself.',
+      trustHint:
+        'Only this exact fingerprint will be accepted; if the certificate changes you will be warned.',
+      trustError:
+        'Could not pin the certificate: the server one has changed. Test the connection again.',
+      changed:
+        'This certificate differs from the one you pinned (fingerprint {fp}…). It may be a legitimate renewal or someone intercepting the connection. Trust it only if you changed it yourself.',
     },
     invalidUrl: 'The URL must start with http:// or https://',
     invalidCoords: 'Latitude between -90 and 90, longitude between -180 and 180.',
     shortcuts: 'Shortcuts',
-    shortcutsList: 'Space: pause · R: rotate globe · 1 2 3: speed · F: fullscreen · Esc: close panels · / or Ctrl+F: search clients',
+    shortcutsList:
+      'Space: pause · R: rotate globe · 1 2 3: speed · F: fullscreen · Esc: close panels · / or Ctrl+F: search clients',
   },
 }
 

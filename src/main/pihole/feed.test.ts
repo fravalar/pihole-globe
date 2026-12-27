@@ -3,15 +3,33 @@ import type { ConnectionState, FeedEvent, GeoResult } from '@shared/types'
 import { PiholeError, type PiholeQuery } from './client'
 import { PiholeFeed, type FeedClient } from './feed'
 
-const pq = (id: number, domain: string, over: Partial<PiholeQuery['query']> = {}, listId: number | null = null): PiholeQuery => ({
-  query: { id, time: 1_700_000_000_000 + id * 1000, client: '192.168.1.2', clientName: null, domain, qtype: 'A', status: 'FORWARDED', outcome: 'allowed', replyMs: 10, ...over },
+const pq = (
+  id: number,
+  domain: string,
+  over: Partial<PiholeQuery['query']> = {},
+  listId: number | null = null,
+): PiholeQuery => ({
+  query: {
+    id,
+    time: 1_700_000_000_000 + id * 1000,
+    client: '192.168.1.2',
+    clientName: null,
+    domain,
+    qtype: 'A',
+    status: 'FORWARDED',
+    outcome: 'allowed',
+    replyMs: 10,
+    ...over,
+  },
   cname: null,
   listId,
 })
 
 const GEO: GeoResult = { cc: 'US', lat: 37, lon: -122, approx: false }
 
-function setup(opts: { geo?: (d: string) => Promise<GeoResult>; client?: Partial<FeedClient> } = {}) {
+function setup(
+  opts: { geo?: (d: string) => Promise<GeoResult>; client?: Partial<FeedClient> } = {},
+) {
   const events: FeedEvent[] = []
   const states: ConnectionState[] = []
   const client: FeedClient = {
@@ -31,8 +49,12 @@ function setup(opts: { geo?: (d: string) => Promise<GeoResult>; client?: Partial
   return { feed, events, states, client }
 }
 
-beforeEach(() => { vi.useFakeTimers() })
-afterEach(() => { vi.useRealTimers() })
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('PiholeFeed', () => {
   it('arranca: connecting -> ok y emite el backfill con categoría y geo', async () => {
@@ -47,7 +69,9 @@ describe('PiholeFeed', () => {
 
   it('en cada sondeo pide solo lo posterior al último id visto', async () => {
     const { feed, events, client } = setup()
-    ;(client.queriesAfter as ReturnType<typeof vi.fn>).mockResolvedValueOnce([pq(3, 'securepubads.g.doubleclick.net', { status: 'GRAVITY', outcome: 'blocked' })])
+    ;(client.queriesAfter as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
+      pq(3, 'securepubads.g.doubleclick.net', { status: 'GRAVITY', outcome: 'blocked' }),
+    ])
     feed.start()
     await vi.advanceTimersByTimeAsync(10)
     await vi.advanceTimersByTimeAsync(1000)
@@ -72,7 +96,11 @@ describe('PiholeFeed', () => {
   })
 
   it('si la geo lanza, emite con geo null', async () => {
-    const { feed, events } = setup({ geo: async () => { throw new Error('x') } })
+    const { feed, events } = setup({
+      geo: async () => {
+        throw new Error('x')
+      },
+    })
     feed.start()
     await vi.advanceTimersByTimeAsync(10)
     expect(events.map((e) => e.geo)).toEqual([null, null])
@@ -82,7 +110,9 @@ describe('PiholeFeed', () => {
   it('usa el nombre de la lista Gravity para categorizar', async () => {
     const { feed, events } = setup({
       client: {
-        recentQueries: vi.fn(async () => [pq(1, 'xk3j9.example', { status: 'GRAVITY', outcome: 'blocked' }, 7)]),
+        recentQueries: vi.fn(async () => [
+          pq(1, 'xk3j9.example', { status: 'GRAVITY', outcome: 'blocked' }, 7),
+        ]),
         listNames: vi.fn(async () => new Map([[7, 'https://urlhaus.abuse.ch/hostfile/']])),
       },
     })
@@ -96,7 +126,9 @@ describe('PiholeFeed', () => {
     const listNames = vi.fn(async () => new Map([[132, 'https://openphish.com/feed.txt']]))
     const { feed, events } = setup({
       client: {
-        recentQueries: vi.fn(async () => [pq(1, 'a.root-servers.net', { status: 'CACHE', outcome: 'allowed' }, 132)]),
+        recentQueries: vi.fn(async () => [
+          pq(1, 'a.root-servers.net', { status: 'CACHE', outcome: 'allowed' }, 132),
+        ]),
         listNames,
       },
     })
@@ -108,7 +140,8 @@ describe('PiholeFeed', () => {
   })
 
   it('errores: unreachable con backoff creciente y recuperación a ok', async () => {
-    const queriesAfter = vi.fn()
+    const queriesAfter = vi
+      .fn()
       .mockRejectedValueOnce(new PiholeError('unreachable', 'x'))
       .mockRejectedValueOnce(new PiholeError('unreachable', 'x'))
       .mockResolvedValue([])
@@ -140,7 +173,12 @@ describe('PiholeFeed', () => {
 
   it('stop() detiene el sondeo, pasa a idle y descarta eventos tardíos', async () => {
     let resolveGeo: (g: GeoResult) => void = () => {}
-    const { feed, events, states, client } = setup({ geo: () => new Promise((r) => { resolveGeo = r }) })
+    const { feed, events, states, client } = setup({
+      geo: () =>
+        new Promise((r) => {
+          resolveGeo = r
+        }),
+    })
     feed.start()
     await vi.advanceTimersByTimeAsync(10)
     feed.stop()

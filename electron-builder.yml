@@ -1,0 +1,85 @@
+appId: com.fvalls.piholeglobe
+# Sin productName a propósito: app.getName() y la carpeta userData siguen siendo "pihole-globe".
+copyright: Copyright (c) 2026 fravalar
+
+directories:
+  output: release
+  buildResources: build
+
+# Lista cerrada. Las dependencias de producción (node_modules) las añade electron-builder.
+files:
+  - out/**/*
+  - package.json
+  - build/icon.png
+  - build/icon.ico
+  - '!**/*.map'
+
+extraResources:
+  - from: data/geo
+    to: geo
+    filter:
+      - '*.mmdb'
+  - from: CREDITS.md
+    to: CREDITS.md
+
+# Sin módulos nativos que recompilar.
+npmRebuild: false
+# La release la crea el workflow; electron-builder nunca publica.
+publish: null
+
+# Runtime estático (sin libfuse2) y .desktop sin --no-sandbox.
+toolsets:
+  appimage: '1.0.3'
+
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+
+win:
+  target:
+    - target: nsis
+      arch: x64
+  icon: build/icon.ico
+  artifactName: ${name}-${version}-win-${arch}.${ext}
+
+nsis:
+  oneClick: true
+  perMachine: false
+  deleteAppDataOnUninstall: false
+  differentialPackage: false
+
+mac:
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+  icon: build/icon.png
+  category: public.app-category.utilities
+  artifactName: ${name}-${version}-mac-${arch}.${ext}
+  # Firma ad hoc: no hay certificado de pago.
+  identity: '-'
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSLocalNetworkUsageDescription: Pi-hole Globe needs access to your local network to find and connect to your Pi-hole.
+
+dmg:
+  writeUpdateInfo: false
+
+linux:
+  target:
+    - target: AppImage
+      arch: x64
+    - target: deb
+      arch: x64
+  icon: build/icon.png
+  category: Network
+  artifactName: ${name}-${version}-linux-${arch}.${ext}
+
+deb:
+  maintainer: fravalar <940504+fravalar@users.noreply.github.com>
+  appArmorProfile: build/apparmor-profile.tpl

@@ -26,7 +26,12 @@ interface Mock {
 
 async function startMock(): Promise<Mock> {
   const m: Mock = {
-    url: '', rows: [], requireAuth: true, emptyOnUnauth: true, dataEmptyOnUnauth: false, requests: [],
+    url: '',
+    rows: [],
+    requireAuth: true,
+    emptyOnUnauth: true,
+    dataEmptyOnUnauth: false,
+    requests: [],
     close: async () => {},
   }
   const server: Server = createServer((req: IncomingMessage, res: ServerResponse) => {
@@ -45,7 +50,14 @@ async function startMock(): Promise<Mock> {
     if (u.pathname !== '/admin/api.php') return send({ error: 'nf' }, 404)
     if (q.has('version')) return send({ version: 5 })
     if (q.has('summaryRaw')) {
-      return send({ dns_queries_today: 864, ads_blocked_today: 200, ads_percentage_today: 23.1, unique_domains: 50, unique_clients: 4, queries_cached: 100 })
+      return send({
+        dns_queries_today: 864,
+        ads_blocked_today: 200,
+        ads_percentage_today: 23.1,
+        unique_domains: 50,
+        unique_clients: 4,
+        queries_cached: 100,
+      })
     }
     const authed = !m.requireAuth || q.get('auth') === TOKEN
     if (q.has('overTimeData10mins')) {
@@ -64,32 +76,59 @@ async function startMock(): Promise<Mock> {
       const n = Number(q.get('getAllQueries'))
       return send({ data: q.has('from') || !Number.isFinite(n) ? rows : rows.slice(-n) })
     }
-    if (q.has('topItems')) return send({ top_queries: { 'a.com': 5, 'b.com': 9 }, top_ads: { 'ads.net': 3, 'trk.io': 7 } })
-    if (q.has('getQuerySources')) return send({ top_sources: { 'laptop|192.168.1.5': 40, '192.168.1.6': 70 } })
-    if (q.has('topClientsBlocked')) return send({ top_sources_blocked: { 'laptop|192.168.1.5': 8 } })
+    if (q.has('topItems'))
+      return send({
+        top_queries: { 'a.com': 5, 'b.com': 9 },
+        top_ads: { 'ads.net': 3, 'trk.io': 7 },
+      })
+    if (q.has('getQuerySources'))
+      return send({ top_sources: { 'laptop|192.168.1.5': 40, '192.168.1.6': 70 } })
+    if (q.has('topClientsBlocked'))
+      return send({ top_sources_blocked: { 'laptop|192.168.1.5': 8 } })
     return send({}, 404)
   })
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
   m.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-  m.close = () => new Promise<void>((r) => { server.closeAllConnections(); server.close(() => r()) })
+  m.close = () =>
+    new Promise<void>((r) => {
+      server.closeAllConnections()
+      server.close(() => r())
+    })
   return m
 }
 
 let mock: Mock
 let logs: string[]
-beforeEach(async () => { mock = await startMock(); logs = [] })
-afterEach(async () => { await mock.close() })
+beforeEach(async () => {
+  mock = await startMock()
+  logs = []
+})
+afterEach(async () => {
+  await mock.close()
+})
 
 const make = (over: Partial<ConstructorParameters<typeof PiholeV5Client>[0]> = {}) =>
-  new PiholeV5Client({ baseUrl: mock.url, getPassword: () => PASSWORD, log: (m) => logs.push(m), ...over })
+  new PiholeV5Client({
+    baseUrl: mock.url,
+    getPassword: () => PASSWORD,
+    log: (m) => logs.push(m),
+    ...over,
+  })
 
 const nowSec = (): number => Math.floor(Date.now() / 1000)
-const row = (ts: number, domain: string, client = '192.168.1.5', status = 2, type = 'A'): unknown[] =>
-  [ts, type, domain, client, status, 0, 4, 120, '-']
+const row = (
+  ts: number,
+  domain: string,
+  client = '192.168.1.5',
+  status = 2,
+  type = 'A',
+): unknown[] => [ts, type, domain, client, status, 0, 4, 120, '-']
 
 describe('v5Token', () => {
   it('sha256 doble en hex minúsculas (valor conocido para "pihole")', () => {
-    expect(v5Token('pihole')).toBe('9cb78b1299b34b22dfab2e3d59dacc36889c5f203d71c757ef2bc10311857f48')
+    expect(v5Token('pihole')).toBe(
+      '9cb78b1299b34b22dfab2e3d59dacc36889c5f203d71c757ef2bc10311857f48',
+    )
     expect(v5Token('contraseña-ñ')).toMatch(/^[0-9a-f]{64}$/)
   })
 })
@@ -112,17 +151,37 @@ describe('normalizeV5Row / estados', () => {
   it('parsing tolerante: números como cadena, columnas ausentes, tipo con sufijo', () => {
     const n = normalizeV5Row(['1700000000', 'AAAA (IPv6)', 'Ejemplo.COM', '10.0.0.1', '1'])
     expect(n).toMatchObject({
-      query: { time: 1700000000000, qtype: 'AAAA', domain: 'ejemplo.com', status: 'GRAVITY', replyMs: null, clientName: null },
-      cname: null, listId: null,
+      query: {
+        time: 1700000000000,
+        qtype: 'AAAA',
+        domain: 'ejemplo.com',
+        status: 'GRAVITY',
+        replyMs: null,
+        clientName: null,
+      },
+      cname: null,
+      listId: null,
     })
   })
   it('retardo en décimas de ms; cname real se conserva, "-" no', () => {
-    expect(normalizeV5Row([1, 'A', 'x.com', '1.1.1.1', 2, 0, 4, 123, 'cdn.x.com'])).toMatchObject({ query: { replyMs: 12.3 }, cname: 'cdn.x.com' })
-    expect(normalizeV5Row([1, 'A', 'x.com', '1.1.1.1', 2, 0, 4, 0, '-'])).toMatchObject({ query: { replyMs: null }, cname: null })
+    expect(normalizeV5Row([1, 'A', 'x.com', '1.1.1.1', 2, 0, 4, 123, 'cdn.x.com'])).toMatchObject({
+      query: { replyMs: 12.3 },
+      cname: 'cdn.x.com',
+    })
+    expect(normalizeV5Row([1, 'A', 'x.com', '1.1.1.1', 2, 0, 4, 0, '-'])).toMatchObject({
+      query: { replyMs: null },
+      cname: null,
+    })
   })
   it('cliente hostname -> client y clientName; IPv6 cuenta como IP', () => {
-    expect(normalizeV5Row([1, 'A', 'x.com', 'portatil', 2])?.query).toMatchObject({ client: 'portatil', clientName: 'portatil' })
-    expect(normalizeV5Row([1, 'A', 'x.com', 'fe80::1', 2])?.query).toMatchObject({ client: 'fe80::1', clientName: null })
+    expect(normalizeV5Row([1, 'A', 'x.com', 'portatil', 2])?.query).toMatchObject({
+      client: 'portatil',
+      clientName: 'portatil',
+    })
+    expect(normalizeV5Row([1, 'A', 'x.com', 'fe80::1', 2])?.query).toMatchObject({
+      client: 'fe80::1',
+      clientName: null,
+    })
   })
   it('descarta filas sin instante o dominio', () => {
     expect(normalizeV5Row(null)).toBeNull()
@@ -153,7 +212,9 @@ describe('PiholeV5Client: auth', () => {
   })
   it('getAllQueries con `{data:[]}` sin auth válida también se detecta (verifica con topItems)', async () => {
     mock.dataEmptyOnUnauth = true
-    await expect(make({ getPassword: () => 'otra' }).recentQueries(10)).rejects.toMatchObject({ kind: 'auth-failed' })
+    await expect(make({ getPassword: () => 'otra' }).recentQueries(10)).rejects.toMatchObject({
+      kind: 'auth-failed',
+    })
   })
   it('Pi-hole sin consultas pero con auth válida no es un fallo', async () => {
     mock.dataEmptyOnUnauth = true
@@ -170,40 +231,67 @@ describe('PiholeV5Client: auth', () => {
   })
   it('texto "Not authorized!" -> auth-failed', async () => {
     const fetchImpl = (async () => new Response('Not authorized!', { status: 200 })) as typeof fetch
-    await expect(make({ fetchImpl }).recentQueries(5)).rejects.toMatchObject({ kind: 'auth-failed' })
+    await expect(make({ fetchImpl }).recentQueries(5)).rejects.toMatchObject({
+      kind: 'auth-failed',
+    })
   })
   it('el token no aparece en mensajes de error ni en logs', async () => {
     const errs: string[] = []
-    const bad = make({ getPassword: () => PASSWORD, fetchImpl: (async () => { throw new TypeError('fetch failed') }) as typeof fetch })
-    try { await bad.ping() } catch (e) { errs.push((e as Error).message) }
+    const bad = make({
+      getPassword: () => PASSWORD,
+      fetchImpl: (async () => {
+        throw new TypeError('fetch failed')
+      }) as typeof fetch,
+    })
+    try {
+      await bad.ping()
+    } catch (e) {
+      errs.push((e as Error).message)
+    }
     mock.emptyOnUnauth = false
     const c = make({ getPassword: () => 'otra' })
-    try { await c.topDomains(true, 5) } catch (e) { errs.push((e as Error).message) }
+    try {
+      await c.topDomains(true, 5)
+    } catch (e) {
+      errs.push((e as Error).message)
+    }
     mock.emptyOnUnauth = true
-    try { await c.clients(5) } catch (e) { errs.push((e as Error).message) }
+    try {
+      await c.clients(5)
+    } catch (e) {
+      errs.push((e as Error).message)
+    }
     await make().summary()
     const all = [...errs, ...logs].join('\n')
     expect(errs.length).toBeGreaterThan(0)
-    for (const secret of [TOKEN, v5Token('otra'), PASSWORD, 'auth=', '/admin/api.php']) expect(all).not.toContain(secret)
+    for (const secret of [TOKEN, v5Token('otra'), PASSWORD, 'auth=', '/admin/api.php'])
+      expect(all).not.toContain(secret)
   })
 })
 
 describe('PiholeV5Client: red', () => {
   it('error de certificado -> cert-untrusted', async () => {
     const fetchImpl = (async () => {
-      throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' } })
+      throw Object.assign(new TypeError('fetch failed'), {
+        cause: { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' },
+      })
     }) as typeof fetch
     await expect(make({ fetchImpl }).ping()).rejects.toMatchObject({ kind: 'cert-untrusted' })
   })
   it('servidor caído -> unreachable', async () => {
     const url = mock.url
     await mock.close()
-    await expect(new PiholeV5Client({ baseUrl: url, getPassword: () => null, timeoutMs: 500 }).ping()).rejects.toMatchObject({ kind: 'unreachable' })
+    await expect(
+      new PiholeV5Client({ baseUrl: url, getPassword: () => null, timeoutMs: 500 }).ping(),
+    ).rejects.toMatchObject({ kind: 'unreachable' })
     mock = await startMock()
   })
   it('HTTP 500 -> error; redirect:error y señal de timeout en cada petición', async () => {
     const seen: RequestInit[] = []
-    const fetchImpl = (async (_u: unknown, init?: RequestInit) => { seen.push(init ?? {}); return new Response('x', { status: 500 }) }) as typeof fetch
+    const fetchImpl = (async (_u: unknown, init?: RequestInit) => {
+      seen.push(init ?? {})
+      return new Response('x', { status: 500 })
+    }) as typeof fetch
     await expect(make({ fetchImpl }).ping()).rejects.toMatchObject({ kind: 'error', status: 500 })
     expect(seen[0]).toMatchObject({ method: 'GET', redirect: 'error' })
     expect(seen[0]!.signal).toBeInstanceOf(AbortSignal)
@@ -216,7 +304,14 @@ describe('PiholeV5Client: red', () => {
 describe('PiholeV5Client: datos', () => {
   it('summary: campos de summaryRaw y qps desde overTimeData10mins', async () => {
     const s = await make().summary()
-    expect(s).toMatchObject({ total: 864, blocked: 200, percentBlocked: 23.1, uniqueDomains: 50, activeClients: 4, cached: 100 })
+    expect(s).toMatchObject({
+      total: 864,
+      blocked: 200,
+      percentBlocked: 23.1,
+      uniqueDomains: 50,
+      activeClients: 4,
+      cached: 100,
+    })
     expect(s.qps).toBeGreaterThan(0.5)
     expect(s.qps).toBeLessThan(1.2)
   })
@@ -232,7 +327,10 @@ describe('PiholeV5Client: datos', () => {
   it('topDomains: bloqueados/permitidos ordenados y acotados', async () => {
     const c = make()
     expect(await c.topDomains(true, 1)).toEqual([{ domain: 'trk.io', count: 7 }])
-    expect(await c.topDomains(false, 5)).toEqual([{ domain: 'b.com', count: 9 }, { domain: 'a.com', count: 5 }])
+    expect(await c.topDomains(false, 5)).toEqual([
+      { domain: 'b.com', count: 9 },
+      { domain: 'a.com', count: 5 },
+    ])
   })
   it('clients: separa host|ip y cruza bloqueados', async () => {
     expect(await make().clients(10)).toEqual([
@@ -243,9 +341,28 @@ describe('PiholeV5Client: datos', () => {
   const NETWORK = {
     network: [
       // forma real de api_db.php?network (AdminLTE v5): ip[] y name[] paralelos, tiempos en segundos
-      { id: 1, hwaddr: 'AA:BB:CC:DD:EE:01', interface: 'eth0', firstSeen: 1_700_000_000, lastQuery: 1_700_100_000, numQueries: 321, macVendor: 'Dell Inc.',
-        ip: ['192.168.1.5', 'fd00::5'], name: ['laptop', ''] },
-      { id: 2, hwaddr: 'ip-192.168.1.6', interface: 'eth0', firstSeen: 1_700_000_100, lastQuery: 0, numQueries: '7', macVendor: null, ip: ['192.168.1.6'], name: [''] },
+      {
+        id: 1,
+        hwaddr: 'AA:BB:CC:DD:EE:01',
+        interface: 'eth0',
+        firstSeen: 1_700_000_000,
+        lastQuery: 1_700_100_000,
+        numQueries: 321,
+        macVendor: 'Dell Inc.',
+        ip: ['192.168.1.5', 'fd00::5'],
+        name: ['laptop', ''],
+      },
+      {
+        id: 2,
+        hwaddr: 'ip-192.168.1.6',
+        interface: 'eth0',
+        firstSeen: 1_700_000_100,
+        lastQuery: 0,
+        numQueries: '7',
+        macVendor: null,
+        ip: ['192.168.1.6'],
+        name: [''],
+      },
       { id: 3, hwaddr: 'aa:bb:cc:dd:ee:03', ip: [], name: [] },
       'basura',
     ],
@@ -253,8 +370,32 @@ describe('PiholeV5Client: datos', () => {
   it('clients: enriquece con la tabla de red (api_db.php?network) cruzando por IP', async () => {
     mock.network = NETWORK
     expect(await make().clients(10)).toEqual([
-      { ip: '192.168.1.6', name: null, total: 70, blocked: 0, mac: null, vendor: null, ips: ['192.168.1.6'], iface: 'eth0', firstSeen: 1_700_000_100_000, lastQuery: null, numQueries: 7 },
-      { ip: '192.168.1.5', name: 'laptop', total: 40, blocked: 8, mac: 'aa:bb:cc:dd:ee:01', vendor: 'Dell Inc.', ips: ['192.168.1.5', 'fd00::5'], iface: 'eth0', firstSeen: 1_700_000_000_000, lastQuery: 1_700_100_000_000, numQueries: 321 },
+      {
+        ip: '192.168.1.6',
+        name: null,
+        total: 70,
+        blocked: 0,
+        mac: null,
+        vendor: null,
+        ips: ['192.168.1.6'],
+        iface: 'eth0',
+        firstSeen: 1_700_000_100_000,
+        lastQuery: null,
+        numQueries: 7,
+      },
+      {
+        ip: '192.168.1.5',
+        name: 'laptop',
+        total: 40,
+        blocked: 8,
+        mac: 'aa:bb:cc:dd:ee:01',
+        vendor: 'Dell Inc.',
+        ips: ['192.168.1.5', 'fd00::5'],
+        iface: 'eth0',
+        firstSeen: 1_700_000_000_000,
+        lastQuery: 1_700_100_000_000,
+        numQueries: 321,
+      },
     ])
   })
   it('clients: sin tabla de red (404), con respuesta rara o sin auth, el ranking sale sin campos extra', async () => {
@@ -270,7 +411,9 @@ describe('PiholeV5Client: datos', () => {
     mock.network = NETWORK
     await make().clients(5000)
     expect(mock.requests.some((r) => r.includes('getQuerySources=100'))).toBe(true)
-    expect(mock.requests.some((r) => r.includes('network') && r.includes(`auth=${TOKEN}`))).toBe(true)
+    expect(mock.requests.some((r) => r.includes('network') && r.includes(`auth=${TOKEN}`))).toBe(
+      true,
+    )
     expect(mock.requests.some((r) => r.includes(PASSWORD))).toBe(false)
   })
   it('listNames vacío y logout no-op', async () => {

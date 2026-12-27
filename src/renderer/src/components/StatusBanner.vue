@@ -21,11 +21,23 @@ const retrying = computed(() => store.conn === 'connecting')
 </script>
 
 <template>
-  <div v-if="store.isError" role="alert" class="flex items-center gap-3 border-b border-ink/40 bg-[#1b1a1c] px-4 py-2 text-sm">
+  <div
+    v-if="store.isError"
+    role="alert"
+    class="flex items-center gap-3 border-b border-ink/40 bg-[#1b1a1c] px-4 py-2 text-sm"
+  >
     <Icon name="alert" class="size-5 shrink-0" />
     <p class="min-w-0 flex-1">{{ message }}</p>
-    <button class="btn" @click="store.retry()"><Icon name="refresh" class="size-4" />{{ t('banner.retry') }}</button>
-    <button class="btn" @click="emit('settings')"><Icon :name="certIssue ? 'shield' : 'sliders'" class="size-4" />{{ certIssue ? t('banner.reviewCert') : t('banner.openSettings') }}</button>
+    <button class="btn" @click="store.retry()">
+      <Icon name="refresh" class="size-4" />{{ t('banner.retry') }}
+    </button>
+    <button class="btn" @click="emit('settings')">
+      <Icon :name="certIssue ? 'shield' : 'sliders'" class="size-4" />{{
+        certIssue ? t('banner.reviewCert') : t('banner.openSettings')
+      }}
+    </button>
   </div>
-  <div v-else-if="retrying && store.loaded" class="sr-only" role="status">{{ t('conn.connecting') }}</div>
+  <div v-else-if="retrying && store.loaded" class="sr-only" role="status">
+    {{ t('conn.connecting') }}
+  </div>
 </template>

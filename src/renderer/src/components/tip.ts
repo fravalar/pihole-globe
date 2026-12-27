@@ -59,7 +59,10 @@ function show(target: HTMLElement, immediate = false) {
   current = target
   const open = !!el?.matches(':popover-open')
   if (immediate || open) place(target, text)
-  else timer = window.setTimeout(() => { if (current === target) place(target, text) }, DELAY)
+  else
+    timer = window.setTimeout(() => {
+      if (current === target) place(target, text)
+    }, DELAY)
 }
 
 /** `v-tip="texto"`: muestra el texto al pasar el ratón o al enfocar con teclado. */
@@ -67,16 +70,25 @@ export const vTip: Directive<HTMLElement | SVGElement, string | undefined> = {
   mounted(t, b) {
     const h = t as HTMLElement
     h.dataset.tip = b.value ?? ''
-    h.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') show(h) })
+    h.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'touch') show(h)
+    })
     h.addEventListener('pointerleave', () => hide(h))
     h.addEventListener('pointerdown', () => hide(h))
-    h.addEventListener('focus', () => { if (h.matches(':focus-visible')) show(h, true) })
+    h.addEventListener('focus', () => {
+      if (h.matches(':focus-visible')) show(h, true)
+    })
     h.addEventListener('blur', () => hide(h))
   },
   updated(t, b) {
     const h = t as HTMLElement
     h.dataset.tip = b.value ?? ''
-    if (current === h) { if (b.value) place(h, b.value); else hide(h) }
+    if (current === h) {
+      if (b.value) place(h, b.value)
+      else hide(h)
+    }
   },
-  beforeUnmount(t) { hide(t as HTMLElement) },
+  beforeUnmount(t) {
+    hide(t as HTMLElement)
+  },
 }

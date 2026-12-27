@@ -46,7 +46,11 @@ function samePin(a: string, b: string): boolean {
  *  - cadena inválida -> se acepta SOLO si hay `pin` y coincide con la huella (tiempo constante);
  *  - en cualquier otro caso se rechaza. Nunca acepta por defecto.
  */
-export function decideCert(opts: { chainValid: boolean; fingerprint: string; pin: string | null }): number {
+export function decideCert(opts: {
+  chainValid: boolean
+  fingerprint: string
+  pin: string | null
+}): number {
   if (opts.chainValid) return CERT_OK
   if (opts.pin === null) return CERT_REJECT
   const pin = normalizeFingerprint(opts.pin)
@@ -56,7 +60,9 @@ export function decideCert(opts: { chainValid: boolean; fingerprint: string; pin
 }
 
 /** Texto corto del sujeto: "CN, O" (lo que exista), o "(sin nombre)". */
-function shortSubject(subject: { CN?: string | string[]; O?: string | string[] } | undefined): string {
+function shortSubject(
+  subject: { CN?: string | string[]; O?: string | string[] } | undefined,
+): string {
   const first = (v: string | string[] | undefined): string | null => {
     const s = Array.isArray(v) ? v[0] : v
     return s && s.length > 0 ? s : null
@@ -103,7 +109,8 @@ export function fetchCertInfo(url: string, timeoutMs = 4000): Promise<CertInfo |
     socket.once('secureConnect', () => {
       try {
         const cert = socket.getPeerCertificate()
-        const fingerprint = cert && cert.fingerprint256 ? normalizeFingerprint(cert.fingerprint256) : null
+        const fingerprint =
+          cert && cert.fingerprint256 ? normalizeFingerprint(cert.fingerprint256) : null
         const validTo = cert ? new Date(cert.valid_to) : null
         if (!fingerprint || !validTo || Number.isNaN(validTo.getTime())) return finish(null)
         finish({ fingerprint, subject: shortSubject(cert.subject), validTo: validTo.toISOString() })

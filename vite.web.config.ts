@@ -6,7 +6,12 @@ import { defineConfig } from 'vite'
 /** Solo renderer, en navegador (sin Electron): para desarrollar y capturar la UI en headless con MockFeed. */
 export default defineConfig({
   root: resolve(__dirname, 'src/renderer'),
-  resolve: { alias: { '@shared': resolve(__dirname, 'src/shared'), '@': resolve(__dirname, 'src/renderer/src') } },
+  resolve: {
+    alias: {
+      '@shared': resolve(__dirname, 'src/shared'),
+      '@': resolve(__dirname, 'src/renderer/src'),
+    },
+  },
   // Solo este build incluye el modo demo (MockFeed + puente web); ver renderer/src/feed/index.ts.
   define: { __PIHOLE_DEMO__: 'true' },
   plugins: [vue(), tailwindcss()],

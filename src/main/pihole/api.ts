@@ -14,7 +14,12 @@ export interface PiholeApi {
   /** las N consultas más recientes, orden ascendente */
   recentQueries(limit: number): Promise<PiholeQuery[]>
   /** consultas con id > afterId (id sintético en v5), orden ascendente */
-  queriesAfter(afterId: number, sinceMs: number, pageSize?: number, maxPages?: number): Promise<PiholeQuery[]>
+  queriesAfter(
+    afterId: number,
+    sinceMs: number,
+    pageSize?: number,
+    maxPages?: number,
+  ): Promise<PiholeQuery[]>
   /** id de lista Gravity -> dirección; en v5 siempre vacío */
   listNames(): Promise<Map<number, string>>
   summary(): Promise<Summary>

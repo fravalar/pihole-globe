@@ -26,7 +26,10 @@ import { PiholeError } from './client'
  * encontrado hasta ese momento (no lanzan).
  */
 
-export type DetectFn = (url: string, o: { timeoutMs: number; signal?: AbortSignal }) => Promise<PiholeApiVersion>
+export type DetectFn = (
+  url: string,
+  o: { timeoutMs: number; signal?: AbortSignal },
+) => Promise<PiholeApiVersion>
 
 /** Subconjunto de `os.NetworkInterfaceInfo` que usamos (family puede ser 'IPv4' o 4 según versión de Node). */
 export interface InterfaceInfoLike {
@@ -37,12 +40,20 @@ export interface InterfaceInfoLike {
 }
 export type InterfacesFn = () => Record<string, ReadonlyArray<InterfaceInfoLike> | undefined>
 
-export type ProbeFn = (host: string, port: number, timeoutMs: number, signal?: AbortSignal) => Promise<boolean>
+export type ProbeFn = (
+  host: string,
+  port: number,
+  timeoutMs: number,
+  signal?: AbortSignal,
+) => Promise<boolean>
 
 export interface DiscoverOptions {
   detect: DetectFn
   /** versión de un https con certificado no fiable; ver nota «Certificados no fiables» */
-  detectInsecure?: (url: string, o: { timeoutMs: number; signal?: AbortSignal }) => Promise<PiholeApiVersion>
+  detectInsecure?: (
+    url: string,
+    o: { timeoutMs: number; signal?: AbortSignal },
+  ) => Promise<PiholeApiVersion>
   signal?: AbortSignal
   interfaces?: InterfacesFn
   /** nombre -> IPv4 (null si no resuelve); por defecto `dns.lookup` */
@@ -62,7 +73,13 @@ export interface DiscoverOptions {
   allowLoopback?: boolean
 }
 
-export const KNOWN_HOSTS = ['pi.hole', 'pihole.local', 'raspberrypi.local', 'umbrel.local', 'pihole']
+export const KNOWN_HOSTS = [
+  'pi.hole',
+  'pihole.local',
+  'raspberrypi.local',
+  'umbrel.local',
+  'pihole',
+]
 export const DEFAULT_PORTS = [80, 443, 8080, 8082]
 export const MAX_RESULTS = 20
 
@@ -115,7 +132,9 @@ function maskPrefix(mask: string | undefined): number | null {
  * sin red ni broadcast y sin las direcciones propias. Sin duplicados, orden numérico.
  */
 export function sweepHosts(interfaces: InterfacesFn, allowLoopback = false): string[] {
-  const all = Object.values(interfaces()).flatMap((l) => l ?? []).filter(isIPv4Info)
+  const all = Object.values(interfaces())
+    .flatMap((l) => l ?? [])
+    .filter(isIPv4Info)
   const own = new Set(all.map((i) => i.address))
   const out = new Set<number>()
   for (const i of all) {
@@ -124,7 +143,7 @@ export function sweepHosts(interfaces: InterfacesFn, allowLoopback = false): str
     const ip = ipToInt(parseIPv4(i.address)!)
     // nunca más grande que /24: el barrido no sale de la subred local ni cubre redes enteras
     const prefix = Math.max(24, maskPrefix(i.netmask) ?? 24)
-    const mask = prefix === 32 ? 0xffffffff : (~((1 << (32 - prefix)) - 1)) >>> 0
+    const mask = prefix === 32 ? 0xffffffff : ~((1 << (32 - prefix)) - 1) >>> 0
     const net = (ip & mask) >>> 0
     const bcast = (net | ~mask) >>> 0
     for (let n = net + 1; n < bcast; n++) {
@@ -173,15 +192,24 @@ function raceAbort<T>(p: Promise<T>, signal: AbortSignal): Promise<T | undefined
     const onAbort = (): void => resolve(undefined)
     signal.addEventListener('abort', onAbort, { once: true })
     p.then(
-      (v) => { signal.removeEventListener('abort', onAbort); resolve(v) },
-      (e: unknown) => { signal.removeEventListener('abort', onAbort); reject(e) },
+      (v) => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(v)
+      },
+      (e: unknown) => {
+        signal.removeEventListener('abort', onAbort)
+        reject(e)
+      },
     )
   })
 }
 
 // ---------------------------------------------------------------- descubrimiento
 
-interface Task { ip: string; port: number }
+interface Task {
+  ip: string
+  port: number
+}
 
 const urlOf = (t: Task): string =>
   t.port === 443 ? `https://${t.ip}` : t.port === 80 ? `http://${t.ip}` : `http://${t.ip}:${t.port}`
@@ -208,7 +236,10 @@ export async function discoverPiholes(opts: DiscoverOptions): Promise<Discovered
     // 1) candidatos: nombres conocidos (si resuelven a IP privada) + barrido de la /24 local
     const resolved = await Promise.all(
       (opts.hosts ?? KNOWN_HOSTS).map(async (h) => {
-        const ip = await raceAbort(resolveHost(h).catch(() => null), signal)
+        const ip = await raceAbort(
+          resolveHost(h).catch(() => null),
+          signal,
+        )
         return ip && allowed(ip, allowLoopback) ? ip : null
       }),
     )
@@ -234,7 +265,8 @@ export async function discoverPiholes(opts: DiscoverOptions): Promise<Discovered
       const o = { timeoutMs: detectTimeoutMs, signal }
       try {
         const version = await raceAbort(opts.detect(url, o), signal)
-        if (version) found.push({ url, version, tls: t.port === 443 ? 'ok' : null, ip: t.ip, port: t.port })
+        if (version)
+          found.push({ url, version, tls: t.port === 443 ? 'ok' : null, ip: t.ip, port: t.port })
       } catch (e) {
         if (t.port !== 443 || !(e instanceof PiholeError) || e.kind !== 'cert-untrusted') return
         try {
@@ -265,10 +297,12 @@ export async function discoverPiholes(opts: DiscoverOptions): Promise<Discovered
     // 3) dedupe por URL, orden por IP numérica (https antes que http, luego puerto) y límite
     const byUrl = new Map(found.map((f) => [f.url, f]))
     return [...byUrl.values()]
-      .sort((a, b) =>
-        ipToInt(parseIPv4(a.ip)!) - ipToInt(parseIPv4(b.ip)!) ||
-        Number(b.url.startsWith('https')) - Number(a.url.startsWith('https')) ||
-        a.port - b.port)
+      .sort(
+        (a, b) =>
+          ipToInt(parseIPv4(a.ip)!) - ipToInt(parseIPv4(b.ip)!) ||
+          Number(b.url.startsWith('https')) - Number(a.url.startsWith('https')) ||
+          a.port - b.port,
+      )
       .slice(0, MAX_RESULTS)
       .map(({ url, version, tls }) => ({ url, version, tls }))
   } finally {
