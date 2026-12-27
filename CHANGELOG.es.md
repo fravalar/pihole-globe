@@ -13,6 +13,7 @@ Versión en inglés: [CHANGELOG.md](CHANGELOG.md).
 #### Instalación
 
 - Instaladores para Windows (NSIS) y Linux (AppImage y deb) en GitHub Releases, con `SHA256SUMS.txt`.
+- macOS: próximamente. Mientras tanto, se puede ejecutar desde el código.
 - La base de geolocalización DB-IP Lite va incluida en los instaladores.
 
 #### Globo y paneles

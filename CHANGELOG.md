@@ -13,6 +13,7 @@ Spanish version: [CHANGELOG.es.md](CHANGELOG.es.md).
 #### Installation
 
 - Installers for Windows (NSIS) and Linux (AppImage and deb) on GitHub Releases, with `SHA256SUMS.txt`.
+- macOS: coming soon. Until then, it can be run from source.
 - The DB-IP Lite geolocation database is included in the installers.
 
 #### Globe and panels
