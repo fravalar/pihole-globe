@@ -36,9 +36,10 @@ describe('i18n es/en', () => {
     for (const k of Object.keys(a)) expect(params(b[k] ?? ''), k).toBe(params(a[k]!))
   })
   it('solo usan "|" (pluralización de vue-i18n) en las claves plural.*, con dos formas', () => {
-    for (const [k, v] of [...Object.entries(flat(es)), ...Object.entries(flat(en))]) {
-      if (k.startsWith('plural.')) expect(v.split('|'), k).toHaveLength(2)
-      else expect(v, k).not.toContain('|')
-    }
+    const entries = [...Object.entries(flat(es)), ...Object.entries(flat(en))]
+    const plural = entries.filter(([k]) => k.startsWith('plural.'))
+    const rest = entries.filter(([k]) => !k.startsWith('plural.'))
+    for (const [k, v] of plural) expect(v.split('|'), k).toHaveLength(2)
+    for (const [k, v] of rest) expect(v, k).not.toContain('|')
   })
 })

@@ -78,6 +78,7 @@ export function validateOptionalProfileId(value: unknown): string | undefined {
 function validateName(value: unknown): string {
   if (typeof value !== 'string') throw new SettingsError('Nombre de perfil no válido')
   const name = value.trim()
+  // oxlint-disable-next-line no-control-regex -- intencionado: rechaza caracteres de control en el nombre
   if (name.length < 1 || name.length > MAX_NAME_LENGTH || /[\u0000-\u001f\u007f]/.test(name)) {
     throw new SettingsError(`El nombre debe tener entre 1 y ${MAX_NAME_LENGTH} caracteres`)
   }

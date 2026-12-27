@@ -10,7 +10,7 @@ import { isPublicDomain, normalizeDomain } from './domain-filter'
 import { createGeoService, type DnsResolver, type IpLocator } from './index'
 import { isPublicIp } from './ip'
 import { buildCountryMmdb } from './mmdb-fixture'
-import { TaskQueue } from './queue'
+import { QueueCancelled, TaskQueue } from './queue'
 
 /** Locator falso: tabla ip → país. */
 const locatorOf = (table: Record<string, string>): IpLocator => ({
@@ -217,8 +217,8 @@ describe('TaskQueue', () => {
     const first = q.add(() => new Promise<void>(() => {})) // nunca termina, ocupa el hueco
     const waiting = q.add(async () => 1)
     q.clear()
-    await expect(waiting).rejects.toThrow()
-    await expect(q.add(async () => 2)).rejects.toThrow()
+    await expect(waiting).rejects.toThrow(QueueCancelled)
+    await expect(q.add(async () => 2)).rejects.toThrow(QueueCancelled)
     void first
   })
 
@@ -248,7 +248,7 @@ describe('DNS wire', () => {
   })
 
   it('lanza con respuestas truncadas', () => {
-    expect(() => decodeResponse(Buffer.from([0, 0]))).toThrow()
+    expect(() => decodeResponse(Buffer.from([0, 0]))).toThrow('respuesta DNS demasiado corta')
   })
 })
 

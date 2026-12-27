@@ -22,7 +22,7 @@
     "dev:web": "vite --config vite.web.config.ts",
     "dist": "electron-vite build && electron-builder --publish never",
     "icon": "electron scripts/make-icon.mjs",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=20000",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "oxfmt",

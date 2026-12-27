@@ -93,9 +93,13 @@ describe('registerIpc', () => {
   })
 
   it('profileSave valida el perfil; crea y devuelve los ajustes', async () => {
-    await expect(call(IPC.profileSave, { name: '', url: 'http://a.b' })).rejects.toThrow()
-    await expect(call(IPC.profileSave, { name: 'X', url: 'file:///etc/passwd' })).rejects.toThrow()
-    await expect(call(IPC.profileSave, 'texto')).rejects.toThrow()
+    await expect(call(IPC.profileSave, { name: '', url: 'http://a.b' })).rejects.toThrow(
+      'El nombre debe tener entre',
+    )
+    await expect(call(IPC.profileSave, { name: 'X', url: 'file:///etc/passwd' })).rejects.toThrow(
+      'La URL debe ser http o https',
+    )
+    await expect(call(IPC.profileSave, 'texto')).rejects.toThrow('Perfil no válido')
     const s = (await call(IPC.profileSave, { name: 'B', url: 'http://10.0.0.9' })) as {
       profiles: unknown[]
     }
@@ -103,34 +107,53 @@ describe('registerIpc', () => {
   })
 
   it('profileSelect y profileRemove validan el id', async () => {
-    for (const bad of ['../x', 5, undefined, null, '11111111-1111-4111-8111-111111111111']) {
-      await expect(call(IPC.profileSelect, bad)).rejects.toThrow()
-      await expect(call(IPC.profileRemove, bad)).rejects.toThrow()
+    const invalid = 'Identificador de perfil no válido'
+    for (const [bad, message] of [
+      ['../x', invalid],
+      [5, invalid],
+      [undefined, invalid],
+      [null, invalid],
+      ['11111111-1111-4111-8111-111111111111', 'El perfil no existe'],
+    ]) {
+      await expect(call(IPC.profileSelect, bad)).rejects.toThrow(message as string)
+      await expect(call(IPC.profileRemove, bad)).rejects.toThrow(message as string)
     }
     await expect(call(IPC.profileRemove, 'default')).rejects.toThrow('último')
   })
 
   it('trustCert valida id y huella antes de nada', async () => {
-    await expect(call(IPC.trustCert, '../x', 'ab'.repeat(32))).rejects.toThrow()
-    await expect(call(IPC.trustCert, 'default', 'no-huella')).rejects.toThrow()
-    await expect(call(IPC.trustCert, 'default', 'ab'.repeat(32))).rejects.toThrow() // sin fetchCertInfo
+    await expect(call(IPC.trustCert, '../x', 'ab'.repeat(32))).rejects.toThrow(
+      'Identificador de perfil no válido',
+    )
+    await expect(call(IPC.trustCert, 'default', 'no-huella')).rejects.toThrow(
+      'Huella de certificado no válida',
+    )
+    await expect(call(IPC.trustCert, 'default', 'ab'.repeat(32))).rejects.toThrow(
+      'No se pudo leer el certificado',
+    ) // sin fetchCertInfo
   })
 
   it('contraseña por perfil: valida contraseña e id; hasPassword nunca devuelve el secreto', async () => {
-    await expect(call(IPC.passwordSet, '', undefined)).rejects.toThrow()
-    await expect(call(IPC.passwordSet, 'x'.repeat(300))).rejects.toThrow()
-    await expect(call(IPC.passwordSet, 'x', '../evil')).rejects.toThrow()
-    await expect(call(IPC.passwordSet, 5)).rejects.toThrow()
+    await expect(call(IPC.passwordSet, '', undefined)).rejects.toThrow('Contraseña no válida')
+    await expect(call(IPC.passwordSet, 'x'.repeat(300))).rejects.toThrow('Contraseña no válida')
+    await expect(call(IPC.passwordSet, 'x', '../evil')).rejects.toThrow(
+      'Identificador de perfil no válido',
+    )
+    await expect(call(IPC.passwordSet, 5)).rejects.toThrow('Contraseña no válida')
     expect(await call(IPC.passwordHas)).toBe(false)
     await call(IPC.passwordSet, 'secreto')
     expect(await call(IPC.passwordHas)).toBe(true)
     expect(await call(IPC.passwordHas, 'default')).toBe(true)
-    await expect(call(IPC.passwordHas, '../evil')).rejects.toThrow()
+    await expect(call(IPC.passwordHas, '../evil')).rejects.toThrow(
+      'Identificador de perfil no válido',
+    )
   })
 
   it('testProfile valida el id', async () => {
-    await expect(call(IPC.connectionTest, '../x')).rejects.toThrow()
-    await expect(call(IPC.connectionTest, 7)).rejects.toThrow()
+    await expect(call(IPC.connectionTest, '../x')).rejects.toThrow(
+      'Identificador de perfil no válido',
+    )
+    await expect(call(IPC.connectionTest, 7)).rejects.toThrow('Identificador de perfil no válido')
   })
 
   it('settingsSet no puede tocar los perfiles', async () => {
@@ -158,6 +181,7 @@ describe('validateLimit', () => {
   it('acepta enteros 1..100', () => {
     expect(validateLimit(8)).toBe(8)
     expect(validateLimit(100)).toBe(100)
-    for (const bad of [0, 101, 1.5, '8', null]) expect(() => validateLimit(bad)).toThrow()
+    for (const bad of [0, 101, 1.5, '8', null])
+      expect(() => validateLimit(bad)).toThrow('Límite no válido')
   })
 })
