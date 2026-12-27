@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-26, ubuntu-26.04]
+        os: [windows-2025, ubuntu-26.04]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,7 +67,7 @@ jobs:
           case "$state" in
             '')
               gh release create "$TAG" --draft --verify-tag --title "$TAG" \
-                --notes "Unsigned builds: Windows SmartScreen and macOS Gatekeeper will warn. macOS builds are compiled and packaged in CI but have not been tested on real hardware."
+                --notes "The Windows installer is unsigned: SmartScreen will warn. Linux packages are built in CI but have not been tested in real use. macOS: coming soon. Until then, run the app from source."
               ;;
             true)
               # Unos checksums de un intento anterior ya no valen.
@@ -88,18 +88,16 @@ jobs:
     timeout-minutes: 30
     strategy:
       matrix:
-        os: [windows-2025, macos-26, ubuntu-26.04]
+        os: [windows-2025, ubuntu-26.04]
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
     defaults:
       run:
         shell: bash
-    # Un nombre por instalador: los outputs de las tres ejecuciones de la matriz se combinan.
+    # Un nombre por instalador: los outputs de las dos ejecuciones de la matriz se combinan.
     outputs:
       win_x64: ${{ steps.upload.outputs.win_x64 }}
-      mac_x64: ${{ steps.upload.outputs.mac_x64 }}
-      mac_arm64: ${{ steps.upload.outputs.mac_arm64 }}
       linux_appimage: ${{ steps.upload.outputs.linux_appimage }}
       linux_deb: ${{ steps.upload.outputs.linux_deb }}
     steps:
@@ -128,13 +126,6 @@ jobs:
               files=("release/pihole-globe-$version-win-x64.exe")
               keys=(win_x64)
               ;;
-            macOS)
-              files=(
-                "release/pihole-globe-$version-mac-x64.dmg"
-                "release/pihole-globe-$version-mac-arm64.dmg"
-              )
-              keys=(mac_x64 mac_arm64)
-              ;;
             Linux)
               files=(
                 "release/pihole-globe-$version-linux-x86_64.AppImage"
@@ -153,12 +144,8 @@ jobs:
               echo "Falta el instalador $file" >&2
               exit 1
             fi
-            # Por la entrada estándar la salida no depende de la ruta. macOS puede no tener sha256sum.
-            if command -v sha256sum > /dev/null; then
-              sum="$(sha256sum < "$file")"
-            else
-              sum="$(shasum -a 256 < "$file")"
-            fi
+            # Por la entrada estándar la salida no depende de la ruta.
+            sum="$(sha256sum < "$file")"
             echo "${keys[$i]}=${sum%% *}" >> "$GITHUB_OUTPUT"
           done
           draft="$(gh release view "$TAG" --json isDraft --jq .isDraft)"
@@ -196,16 +183,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
           SHA_WIN_X64: ${{ needs.build.outputs.win_x64 }}
-          SHA_MAC_X64: ${{ needs.build.outputs.mac_x64 }}
-          SHA_MAC_ARM64: ${{ needs.build.outputs.mac_arm64 }}
           SHA_LINUX_APPIMAGE: ${{ needs.build.outputs.linux_appimage }}
           SHA_LINUX_DEB: ${{ needs.build.outputs.linux_deb }}
         run: |
           version="${TAG#v}"
           files=(
             "pihole-globe-$version-win-x64.exe"
-            "pihole-globe-$version-mac-x64.dmg"
-            "pihole-globe-$version-mac-arm64.dmg"
             "pihole-globe-$version-linux-x86_64.AppImage"
             "pihole-globe-$version-linux-amd64.deb"
           )
@@ -216,10 +199,10 @@ jobs:
           mkdir dist
           gh release download "$TAG" --dir dist "${patterns[@]}"
           cd dist
-          # sha256sum falla si falta cualquiera de los cinco.
+          # sha256sum falla si falta cualquiera de los tres.
           sha256sum -- "${files[@]}" > SHA256SUMS.txt
           # Lo descargado tiene que ser lo que se compiló (mismo orden que files).
-          expected=("$SHA_WIN_X64" "$SHA_MAC_X64" "$SHA_MAC_ARM64" "$SHA_LINUX_APPIMAGE" "$SHA_LINUX_DEB")
+          expected=("$SHA_WIN_X64" "$SHA_LINUX_APPIMAGE" "$SHA_LINUX_DEB")
           for i in "${!files[@]}"; do
             file="${files[$i]}"
             if [ -z "${expected[$i]}" ]; then

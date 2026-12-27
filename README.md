@@ -1,6 +1,6 @@
 # Pi-hole Globe
 
-Desktop app for Windows, macOS and Linux that turns the DNS queries of your Pi-hole into a visual dashboard: a 3D globe where each query is an arc, blocked or allowed, plus activity panels. Built to be left running on a second monitor at night.
+Desktop app for Windows and Linux (on macOS, run it from source) that turns the DNS queries of your Pi-hole into a visual dashboard: a 3D globe where each query is an arc, blocked or allowed, plus activity panels. Built to be left running on a second monitor at night.
 
 Spanish version: [README.es.md](README.es.md). Changes per release: [CHANGELOG.md](CHANGELOG.md).
 
@@ -15,12 +15,11 @@ Download the installers from [GitHub Releases](https://github.com/fravalar/pihol
 | System                 | File                                       | Notes                                    |
 | ---------------------- | ------------------------------------------ | ---------------------------------------- |
 | Windows (64-bit)       | `pihole-globe-0.1.0-win-x64.exe`           | NSIS installer                           |
-| macOS (Intel)          | `pihole-globe-0.1.0-mac-x64.dmg`           |                                          |
-| macOS (Apple Silicon)  | `pihole-globe-0.1.0-mac-arm64.dmg`         | M1 chip or later                         |
 | Linux (x86_64)         | `pihole-globe-0.1.0-linux-x86_64.AppImage` | See the sandbox warning below            |
 | Linux (Debian, Ubuntu) | `pihole-globe-0.1.0-linux-amd64.deb`       | Recommended, especially on Ubuntu 24.04+ |
+| macOS                  | Coming soon                                | [From source](#from-source)              |
 
-The installers are not signed with a paid certificate, so your system warns you the first time you run them.
+The installers are not signed with a paid certificate, so Windows warns you the first time you run the installer.
 
 ### Windows
 
@@ -29,10 +28,7 @@ The installers are not signed with a paid certificate, so your system warns you 
 
 ### macOS
 
-1. Open the `.dmg` for your Mac (Intel or Apple Silicon; "About This Mac" in the Apple menu shows the chip) and drag the app to Applications.
-2. Before opening it, [verify the download](#verify-the-download). When you open it, Gatekeeper says the developer could not be verified. Go to **System Settings → Privacy & Security**, find the notice about the app and click **Open Anyway**.
-
-The app is ad hoc signed and not notarized. This only affects the first launch.
+macOS installer: coming soon. Until then, you can run the app [from source](#from-source).
 
 ### Linux
 
@@ -44,13 +40,12 @@ The app is ad hoc signed and not notarized. This only affects the first launch.
 Each release includes `SHA256SUMS.txt`. Compare the checksum of your installer with the published one:
 
 - Linux: `sha256sum -c --ignore-missing SHA256SUMS.txt`
-- macOS: `shasum -a 256 -c --ignore-missing SHA256SUMS.txt`
 - Windows (PowerShell): `Get-FileHash .\pihole-globe-0.1.0-win-x64.exe -Algorithm SHA256`
 
 ### Update and uninstall
 
 - **Update:** there is no automatic updater. Install the new version over the old one. Your settings and passwords are kept, because they live in the data folder.
-- **Uninstall:** on Windows, from Settings → Apps; on macOS, drag the app to the Trash; on Linux, with your package manager or by deleting the AppImage. Uninstalling on Windows keeps the data folder. To also remove your settings, delete the data folder (see below).
+- **Uninstall:** on Windows, from Settings → Apps; on Linux, with your package manager or by deleting the AppImage. Uninstalling on Windows keeps the data folder. To also remove your settings, delete the data folder (see below).
 
 ## First run
 
@@ -114,7 +109,7 @@ It contains `settings.json` and one `pihole-password-<profile>.bin` file per sto
 
 ## Common problems
 
-- **Gatekeeper or SmartScreen blocks the app:** this is the warning for missing paid signing, see [Download and install](#download-and-install).
+- **SmartScreen blocks the app:** this is the warning for missing paid signing, see [Download and install](#download-and-install).
 - **macOS does not find the Pi-hole:** the first search asks for permission to access the local network. If you declined, enable it in **System Settings → Privacy & Security → Local Network**.
 - **Linux: the password is not saved:** the password needs a secret store, gnome-keyring (GNOME) or KWallet (KDE). Without one, the app does not save the password and shows an error. On some setups Electron may fall back to weak encryption.
 - **AppImage does not start or says the sandbox is unavailable (Ubuntu 24.04+):** this is deliberate, the app does not run without the sandbox. Use the `.deb`, see [Linux](#linux).

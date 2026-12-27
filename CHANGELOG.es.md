@@ -6,13 +6,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 Versión en inglés: [CHANGELOG.md](CHANGELOG.md).
 
-## [0.1.0] - Pendiente de publicación
+## [0.1.0] - 2026-12-27
 
 ### Añadido
 
 #### Instalación
 
-- Instaladores para Windows (NSIS), macOS (Intel y Apple Silicon) y Linux (AppImage y deb) en GitHub Releases, con `SHA256SUMS.txt`.
+- Instaladores para Windows (NSIS) y Linux (AppImage y deb) en GitHub Releases, con `SHA256SUMS.txt`.
+- macOS: próximamente. Mientras tanto, se puede ejecutar desde el código.
 - La base de geolocalización DB-IP Lite va incluida en los instaladores.
 
 #### Globo y paneles
