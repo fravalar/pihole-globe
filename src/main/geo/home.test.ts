@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { COUNTRY_CENTROIDS } from './centroids'
-import { countryOfLocale, countryOfTimeZone, homeFrom, systemHome, TZ_COUNTRIES, UNSET_HOME } from './home'
+import {
+  countryOfLocale,
+  countryOfTimeZone,
+  homeFrom,
+  systemHome,
+  TZ_COUNTRIES,
+  UNSET_HOME,
+} from './home'
 
 describe('home deducido del sistema', () => {
   it('la zona horaria manda sobre el locale', () => {
-    expect(homeFrom('Europe/Madrid', 'en-US')).toEqual({ lat: COUNTRY_CENTROIDS.ES![0], lon: COUNTRY_CENTROIDS.ES![1], label: 'ES' })
+    expect(homeFrom('Europe/Madrid', 'en-US')).toEqual({
+      lat: COUNTRY_CENTROIDS.ES![0],
+      lon: COUNTRY_CENTROIDS.ES![1],
+      label: 'ES',
+    })
     expect(homeFrom('America/Mexico_City', 'es-ES').label).toBe('MX')
     expect(homeFrom('Asia/Tokyo', 'en').label).toBe('JP')
   })
@@ -21,7 +32,13 @@ describe('home deducido del sistema', () => {
   })
   it('cada país de la tabla de zonas tiene centroide', () => {
     for (const cc of TZ_COUNTRIES) expect(COUNTRY_CENTROIDS[cc], cc).toBeDefined()
-    for (const tz of ['Europe/Berlin', 'America/New_York', 'Australia/Sydney', 'Africa/Lagos', 'Asia/Kolkata']) {
+    for (const tz of [
+      'Europe/Berlin',
+      'America/New_York',
+      'Australia/Sydney',
+      'Africa/Lagos',
+      'Asia/Kolkata',
+    ]) {
       expect(countryOfTimeZone(tz)).toMatch(/^[A-Z]{2}$/)
     }
   })

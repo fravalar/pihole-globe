@@ -19,11 +19,19 @@ let win
 async function render(size) {
   if (!win) {
     win = new BrowserWindow({
-      width: size, height: size, useContentSize: true, show: false, frame: false,
-      transparent: true, webPreferences: { backgroundThrottling: false },
+      width: size,
+      height: size,
+      useContentSize: true,
+      show: false,
+      frame: false,
+      transparent: true,
+      webPreferences: { backgroundThrottling: false },
     })
     const page = join(tmpdir(), 'pihole-globe-icon.html')
-    writeFileSync(page, `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:transparent;overflow:hidden}svg{display:block}</style>${svg}`)
+    writeFileSync(
+      page,
+      `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:transparent;overflow:hidden}svg{display:block}</style>${svg}`,
+    )
     await win.loadFile(page)
   }
   win.setContentSize(size, size)
@@ -71,4 +79,3 @@ async function main() {
 
 // Electron espera a que el módulo de entrada termine de evaluarse antes de emitir ready: sin await de nivel superior.
 void app.whenReady().then(main)
-

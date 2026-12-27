@@ -7,7 +7,10 @@ interface Topology {
   transform: { scale: [number, number]; translate: [number, number] }
   objects: { land: { type: string; geometries?: Geom[]; arcs?: number[][][] | number[][] } }
 }
-interface Geom { type: string; arcs: number[][][] | number[][] }
+interface Geom {
+  type: string
+  arcs: number[][][] | number[][]
+}
 
 /** Decodifica un arco TopoJSON (deltas cuantizados) a coordenadas [lon, lat]. */
 function decodeArcs(t: Topology): Ring[] {
@@ -40,7 +43,12 @@ export function landRings(): Ring[] {
   const rings: Ring[] = []
   const geoms = t.objects.land.geometries ?? [t.objects.land as unknown as Geom]
   for (const g of geoms) {
-    const polys = g.type === 'MultiPolygon' ? (g.arcs as number[][][]) : g.type === 'Polygon' ? [g.arcs as number[][]] : []
+    const polys =
+      g.type === 'MultiPolygon'
+        ? (g.arcs as number[][][])
+        : g.type === 'Polygon'
+          ? [g.arcs as number[][]]
+          : []
     for (const poly of polys) for (const ring of poly) rings.push(stitch(arcs, ring))
   }
   return rings
@@ -61,7 +69,8 @@ export function landMask(w = 1024, h = 512): (lat: number, lon: number) => boole
     ring.forEach(([lon, lat], i) => {
       const x = ((lon + 180) / 360) * w
       const y = ((90 - lat) / 180) * h
-      if (i) g.lineTo(x, y); else g.moveTo(x, y)
+      if (i) g.lineTo(x, y)
+      else g.moveTo(x, y)
     })
     g.closePath()
   }

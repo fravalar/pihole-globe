@@ -69,10 +69,13 @@ export class TaskQueue {
       const job = this.jobs.shift()!
       this.lastStart = this.now()
       this.active++
-      job.run().then(job.resolve, job.reject).finally(() => {
-        this.active--
-        this.pump()
-      })
+      job
+        .run()
+        .then(job.resolve, job.reject)
+        .finally(() => {
+          this.active--
+          this.pump()
+        })
     }
   }
 }

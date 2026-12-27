@@ -24,52 +24,152 @@ export interface Categorized {
 
 // Sufijos de dominio conocidos (se compara por etiquetas: "a.b.c" casa con "b.c" y con "c").
 const MALWARE_SUFFIXES = new Set([
-  'coinhive.com', 'coin-hive.com', 'crypto-loot.com', 'cryptoloot.pro', 'minero.cc', 'webminepool.com',
-  'authedmine.com', 'jsecoin.com', 'ppoi.org', 'miner.pr0gramm.com',
+  'coinhive.com',
+  'coin-hive.com',
+  'crypto-loot.com',
+  'cryptoloot.pro',
+  'minero.cc',
+  'webminepool.com',
+  'authedmine.com',
+  'jsecoin.com',
+  'ppoi.org',
+  'miner.pr0gramm.com',
 ])
 
 const TELEMETRY_SUFFIXES = new Set([
-  'telemetry.microsoft.com', 'vortex.data.microsoft.com', 'watson.microsoft.com', 'data.microsoft.com',
-  'events.data.microsoft.com', 'settings-win.data.microsoft.com', 'pipe.aria.microsoft.com',
-  'metrics.apple.com', 'iphonesubmissions.apple.com', 'xp.apple.com', 'radarsubmissions.apple.com',
-  'app-measurement.com', 'crashlytics.com', 'sentry.io', 'bugsnag.com', 'browser-intake-datadoghq.com',
-  'samsungacr.com', 'logs.roku.com', 'sdk.split.io', 'nr-data.net', 'newrelic.com',
-  'telemetry.mozilla.org', 'incoming.telemetry.mozilla.org', 'stats.unity3d.com', 'cdp.cloud.unity3d.com',
+  'telemetry.microsoft.com',
+  'vortex.data.microsoft.com',
+  'watson.microsoft.com',
+  'data.microsoft.com',
+  'events.data.microsoft.com',
+  'settings-win.data.microsoft.com',
+  'pipe.aria.microsoft.com',
+  'metrics.apple.com',
+  'iphonesubmissions.apple.com',
+  'xp.apple.com',
+  'radarsubmissions.apple.com',
+  'app-measurement.com',
+  'crashlytics.com',
+  'sentry.io',
+  'bugsnag.com',
+  'browser-intake-datadoghq.com',
+  'samsungacr.com',
+  'logs.roku.com',
+  'sdk.split.io',
+  'nr-data.net',
+  'newrelic.com',
+  'telemetry.mozilla.org',
+  'incoming.telemetry.mozilla.org',
+  'stats.unity3d.com',
+  'cdp.cloud.unity3d.com',
   'api.segment.io',
 ])
 
 const TRACKING_SUFFIXES = new Set([
-  'google-analytics.com', 'googletagmanager.com', 'googletagservices.com', 'analytics.google.com',
-  'connect.facebook.net', 'pixel.facebook.com', 'hotjar.com', 'hotjar.io', 'mixpanel.com', 'segment.com',
-  'segment.io', 'amplitude.com', 'scorecardresearch.com', 'quantserve.com', 'quantcount.com', 'branch.io',
-  'adjust.com', 'appsflyer.com', 'kochava.com', 'singular.net', 'fullstory.com', 'mouseflow.com',
-  'crazyegg.com', 'clarity.ms', 'omtrdc.net', '2o7.net', 'demdex.net', 'bluekai.com', 'krxd.net',
-  'hubspot.com', 'hs-analytics.net', 'matomo.cloud', 'heap.io', 'heapanalytics.com', 'optimizely.com',
-  'chartbeat.com', 'chartbeat.net', 'tiktokv.com', 'analytics.tiktok.com', 'ads-twitter.com',
-  'analytics.twitter.com', 'static.ads-twitter.com', 'px.ads.linkedin.com', 'snap.licdn.com',
-  'bat.bing.com', 'stats.wp.com', 'pixel.wp.com',
+  'google-analytics.com',
+  'googletagmanager.com',
+  'googletagservices.com',
+  'analytics.google.com',
+  'connect.facebook.net',
+  'pixel.facebook.com',
+  'hotjar.com',
+  'hotjar.io',
+  'mixpanel.com',
+  'segment.com',
+  'segment.io',
+  'amplitude.com',
+  'scorecardresearch.com',
+  'quantserve.com',
+  'quantcount.com',
+  'branch.io',
+  'adjust.com',
+  'appsflyer.com',
+  'kochava.com',
+  'singular.net',
+  'fullstory.com',
+  'mouseflow.com',
+  'crazyegg.com',
+  'clarity.ms',
+  'omtrdc.net',
+  '2o7.net',
+  'demdex.net',
+  'bluekai.com',
+  'krxd.net',
+  'hubspot.com',
+  'hs-analytics.net',
+  'matomo.cloud',
+  'heap.io',
+  'heapanalytics.com',
+  'optimizely.com',
+  'chartbeat.com',
+  'chartbeat.net',
+  'tiktokv.com',
+  'analytics.tiktok.com',
+  'ads-twitter.com',
+  'analytics.twitter.com',
+  'static.ads-twitter.com',
+  'px.ads.linkedin.com',
+  'snap.licdn.com',
+  'bat.bing.com',
+  'stats.wp.com',
+  'pixel.wp.com',
 ])
 
 const ADS_SUFFIXES = new Set([
-  'doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'adservice.google.com',
-  'pagead2.googlesyndication.com', 'adnxs.com', 'taboola.com', 'outbrain.com', 'criteo.com', 'criteo.net',
-  'rubiconproject.com', 'pubmatic.com', 'openx.net', 'advertising.com', 'amazon-adsystem.com',
-  'moatads.com', 'smartadserver.com', 'adsrvr.org', 'casalemedia.com', 'indexww.com', 'media.net',
-  'adform.net', 'yieldmo.com', 'sharethrough.com', 'teads.tv', 'unityads.unity3d.com', 'applovin.com',
-  'ads.yahoo.com', 'advertising.yahoo.com', 'ads.pubmatic.com', 'serving-sys.com', 'adcolony.com',
-  'inmobi.com', 'mopub.com', 'ads.tiktok.com', 'ads.linkedin.com', 'adsafeprotected.com',
+  'doubleclick.net',
+  'googlesyndication.com',
+  'googleadservices.com',
+  'adservice.google.com',
+  'pagead2.googlesyndication.com',
+  'adnxs.com',
+  'taboola.com',
+  'outbrain.com',
+  'criteo.com',
+  'criteo.net',
+  'rubiconproject.com',
+  'pubmatic.com',
+  'openx.net',
+  'advertising.com',
+  'amazon-adsystem.com',
+  'moatads.com',
+  'smartadserver.com',
+  'adsrvr.org',
+  'casalemedia.com',
+  'indexww.com',
+  'media.net',
+  'adform.net',
+  'yieldmo.com',
+  'sharethrough.com',
+  'teads.tv',
+  'unityads.unity3d.com',
+  'applovin.com',
+  'ads.yahoo.com',
+  'advertising.yahoo.com',
+  'ads.pubmatic.com',
+  'serving-sys.com',
+  'adcolony.com',
+  'inmobi.com',
+  'mopub.com',
+  'ads.tiktok.com',
+  'ads.linkedin.com',
+  'adsafeprotected.com',
 ])
 
 // Patrones por etiqueta (primer subdominio o cualquier etiqueta) cuando el sufijo no está en las listas.
-const TELEMETRY_LABELS = /^(telemetry|diagnostics?|crashreport(s|er)?|crash-?reports?|metrics?|logs?-?collector|watson)$/
-const TRACKING_LABELS = /^(analytics?|tracker?s?|tracking|pixel|beacon|stats|statistics|collect|events?|insights?|tag|tags|gtm)$/
-const ADS_LABELS = /^(ads?|adserver|adservice|adsystem|adtech|advert(s|ising)?|banner(s)?|pagead\d*|doubleclick|syndication)$/
+const TELEMETRY_LABELS =
+  /^(telemetry|diagnostics?|crashreport(s|er)?|crash-?reports?|metrics?|logs?-?collector|watson)$/
+const TRACKING_LABELS =
+  /^(analytics?|tracker?s?|tracking|pixel|beacon|stats|statistics|collect|events?|insights?|tag|tags|gtm)$/
+const ADS_LABELS =
+  /^(ads?|adserver|adservice|adsystem|adtech|advert(s|ising)?|banner(s)?|pagead\d*|doubleclick|syndication)$/
 
 // Pistas en el nombre/URL de la lista Gravity.
-const LIST_MALWARE = /malware|phish|threat|scam|ransom|crypto-?jack|cryptominer|miner|abuse|urlhaus|spyware|badware|fraud|exploit|hijack|virus/i
+const LIST_MALWARE =
+  /malware|phish|threat|scam|ransom|crypto-?jack|cryptominer|miner|abuse|urlhaus|spyware|badware|fraud|exploit|hijack|virus/i
 const LIST_TELEMETRY = /telemetry|windowsspyblocker|win10spy|smart-?tv/i
 const LIST_TRACKING = /track|privacy|analytic|fingerprint|disconnect|spy|easyprivacy|metric/i
-const LIST_ADS = /\bads?\b|adservers?|advert|adaway|stevenblack|yoyo|hosts|easylist|adblock|anudeep/i
+const LIST_ADS =
+  /\bads?\b|adservers?|advert|adaway|stevenblack|yoyo|hosts|easylist|adblock|anudeep/i
 
 function matchesSuffix(domain: string, set: Set<string>): boolean {
   const labels = domain.split('.')
@@ -94,8 +194,10 @@ type Hit = CategoryId | null
 function classifyDomain(domain: string): Hit {
   if (!domain) return null
   if (matchesSuffix(domain, MALWARE_SUFFIXES)) return 'malware'
-  if (matchesSuffix(domain, TELEMETRY_SUFFIXES) || hasLabel(domain, TELEMETRY_LABELS)) return 'telemetry'
-  if (matchesSuffix(domain, TRACKING_SUFFIXES) || hasLabel(domain, TRACKING_LABELS)) return 'tracking'
+  if (matchesSuffix(domain, TELEMETRY_SUFFIXES) || hasLabel(domain, TELEMETRY_LABELS))
+    return 'telemetry'
+  if (matchesSuffix(domain, TRACKING_SUFFIXES) || hasLabel(domain, TRACKING_LABELS))
+    return 'tracking'
   if (matchesSuffix(domain, ADS_SUFFIXES) || hasLabel(domain, ADS_LABELS)) return 'ads'
   return null
 }
@@ -121,7 +223,10 @@ function worst(a: Hit, b: Hit): Hit {
 const SEV: Record<CategoryId, Sev> = { malware: 4, telemetry: 2, tracking: 2, ads: 1, other: 1 }
 
 export function categorize(input: CategorizeInput): Categorized {
-  const domainHit = worst(classifyDomain(normalize(input.domain)), classifyDomain(normalize(input.cname)))
+  const domainHit = worst(
+    classifyDomain(normalize(input.domain)),
+    classifyDomain(normalize(input.cname)),
+  )
   // Dominio y lista pueden opinar distinto: gana la categoría más grave.
   const category = worst(domainHit, classifyList(input.listName)) ?? 'other'
   return { category, sev: SEV[category] }

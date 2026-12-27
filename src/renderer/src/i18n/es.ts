@@ -3,7 +3,8 @@ export default {
   app: { left: 'Actividad de la red', right: 'Estadísticas' },
   kpi: {
     threat: 'Amenaza',
-    threatTip: 'Nivel de amenaza de 1 a 5 en el último minuto: gravedad de lo visto, ratio de bloqueos y picos anómalos de tráfico',
+    threatTip:
+      'Nivel de amenaza de 1 a 5 en el último minuto: gravedad de lo visto, ratio de bloqueos y picos anómalos de tráfico',
     threatAria: 'Nivel de amenaza {n} de 5',
     queries: 'Consultas',
     queriesSub: '{n} por segundo',
@@ -36,8 +37,10 @@ export default {
   },
   banner: {
     authFailed: 'El Pi-hole «{name}» rechazó la contraseña. Revísala en ajustes.',
-    unreachable: 'No se puede llegar al Pi-hole «{name}» en {url}. Comprueba que está encendido y que la dirección es correcta.',
-    certUntrusted: 'El certificado HTTPS del Pi-hole «{name}» no es de confianza. Revisa su huella en ajustes y confía solo si es el tuyo.',
+    unreachable:
+      'No se puede llegar al Pi-hole «{name}» en {url}. Comprueba que está encendido y que la dirección es correcta.',
+    certUntrusted:
+      'El certificado HTTPS del Pi-hole «{name}» no es de confianza. Revisa su huella en ajustes y confía solo si es el tuyo.',
     reviewCert: 'Revisar certificado',
     error: 'Error al hablar con el Pi-hole. Los datos mostrados pueden estar desactualizados.',
     retry: 'Reintentar',
@@ -55,13 +58,22 @@ export default {
     telemetry: 'Telemetría',
     other: 'Otros',
   },
-  sev: { title: 'Severidad', hint: 'Gravedad de las consultas de esta sesión', s1: 'Baja', s2: 'Media', s3: 'Alta', s4: 'Crítica', total: 'consultas con severidad' },
+  sev: {
+    title: 'Severidad',
+    hint: 'Gravedad de las consultas de esta sesión',
+    s1: 'Baja',
+    s2: 'Media',
+    s3: 'Alta',
+    s4: 'Crítica',
+    total: 'consultas con severidad',
+  },
   live: {
     title: 'En vivo',
     hint: 'Cliente, dominio, tipo y resultado. Pulsa una para ver el detalle.',
     paused: 'En pausa',
     emptyTitle: 'Aún no hay consultas.',
-    emptyBody: 'Abre una web o haz un ping desde cualquier dispositivo de tu red: sus consultas DNS aparecerán aquí.',
+    emptyBody:
+      'Abre una web o haz un ping desde cualquier dispositivo de tu red: sus consultas DNS aparecerán aquí.',
     filterEmpty: 'Ninguna consulta reciente coincide con el filtro.',
     clearFilters: 'Quitar filtros',
     open: 'Ver detalle de {domain}',
@@ -79,7 +91,13 @@ export default {
     noResults: 'Ningún cliente coincide con «{q}».',
     clearSearch: 'Limpiar búsqueda',
     sortBy: 'Ordenar por',
-    sort: { queries: 'Consultas', blocked: 'Bloqueadas', pct: '% bloqueo', recent: 'Reciente', name: 'Nombre' },
+    sort: {
+      queries: 'Consultas',
+      blocked: 'Bloqueadas',
+      pct: '% bloqueo',
+      recent: 'Reciente',
+      name: 'Nombre',
+    },
     dirDesc: 'De mayor a menor. Pulsa para invertir',
     dirAsc: 'De menor a mayor. Pulsa para invertir',
     showAll: 'Ver los {n}',
@@ -186,7 +204,8 @@ export default {
     pausedNote: 'El globo y el listado en vivo están detenidos; los contadores siguen.',
     connecting: 'Conectando con el Pi-hole…',
     emptyTitle: 'Sin consultas todavía',
-    emptyBody: 'El Pi-hole no ha registrado tráfico. Abre una web o haz un ping desde un dispositivo de tu red y verás aparecer el primer arco.',
+    emptyBody:
+      'El Pi-hole no ha registrado tráfico. Abre una web o haz un ping desde un dispositivo de tu red y verás aparecer el primer arco.',
     geoOffTitle: 'Geolocalización desactivada',
     geoOffBody: 'Los arcos no se dibujan porque no se ubican los dominios.',
     geoOffAction: 'Activarla en ajustes',
@@ -268,17 +287,21 @@ export default {
     tlsUntrusted: 'HTTPS, certificado sin confiar',
     connection: 'Conexión',
     url: 'URL del Pi-hole',
-    urlHint: 'Solo lectura: la app únicamente consulta. Ejemplo: http://pi.hole o http://dirección-ip:puerto',
+    urlHint:
+      'Solo lectura: la app únicamente consulta. Ejemplo: http://pi.hole o http://dirección-ip:puerto',
     password: 'Contraseña de la API',
     passwordPh: 'Escribe para cambiarla',
-    passwordSaved: 'Hay una contraseña guardada (cifrada en este equipo). No se puede leer, solo reemplazar.',
+    passwordSaved:
+      'Hay una contraseña guardada (cifrada en este equipo). No se puede leer, solo reemplazar.',
     passwordNone: 'Aún no hay contraseña guardada.',
     location: 'Destino de los arcos',
-    locationHint: 'Tu ubicación o la que quieras ver como centro: aquí terminan todos los arcos. Busca el lugar en cualquier mapa y copia sus coordenadas.',
+    locationHint:
+      'Tu ubicación o la que quieras ver como centro: aquí terminan todos los arcos. Busca el lugar en cualquier mapa y copia sus coordenadas.',
     latPh: '-90 a 90',
     lonPh: '-180 a 180',
     labelPh: 'Casa',
-    homeUnset: 'Aún no has elegido el destino de los arcos: escribe las coordenadas de tu casa (o del lugar que quieras) y guarda.',
+    homeUnset:
+      'Aún no has elegido el destino de los arcos: escribe las coordenadas de tu casa (o del lugar que quieras) y guarda.',
     lat: 'Latitud',
     lon: 'Longitud',
     label: 'Etiqueta',
@@ -311,12 +334,15 @@ export default {
       trust: 'Confiar en este certificado',
       trusting: 'Fijando…',
       trustHint: 'Solo se aceptará esta huella exacta; si el certificado cambia, se te avisará.',
-      trustError: 'No se pudo fijar el certificado: el del servidor ha cambiado. Vuelve a probar la conexión.',
-      changed: 'Este certificado es distinto del que fijaste (huella {fp}…). Puede ser una renovación legítima o alguien interceptando la conexión. Confía solo si lo has cambiado tú.',
+      trustError:
+        'No se pudo fijar el certificado: el del servidor ha cambiado. Vuelve a probar la conexión.',
+      changed:
+        'Este certificado es distinto del que fijaste (huella {fp}…). Puede ser una renovación legítima o alguien interceptando la conexión. Confía solo si lo has cambiado tú.',
     },
     invalidUrl: 'La URL debe empezar por http:// o https://',
     invalidCoords: 'Latitud entre -90 y 90, longitud entre -180 y 180.',
     shortcuts: 'Atajos',
-    shortcutsList: 'Espacio: pausa · R: giro del globo · 1 2 3: velocidad · F: pantalla completa · Esc: cerrar paneles · / o Ctrl+F: buscar cliente',
+    shortcutsList:
+      'Espacio: pausa · R: giro del globo · 1 2 3: velocidad · F: pantalla completa · Esc: cerrar paneles · / o Ctrl+F: buscar cliente',
   },
 }

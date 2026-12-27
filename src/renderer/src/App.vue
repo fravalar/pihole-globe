@@ -85,20 +85,32 @@ onBeforeUnmount(() => {
       <KpiBar class="shrink-0" @settings="store.settingsOpen = !store.settingsOpen" />
       <StatusBanner @settings="store.settingsOpen = true" />
 
-      <div class="relative grid min-h-0 flex-1 grid-cols-[var(--col-w)_minmax(0,1fr)_var(--col-w)] grid-rows-[minmax(0,1fr)] overflow-clip">
+      <div
+        class="relative grid min-h-0 flex-1 grid-cols-[var(--col-w)_minmax(0,1fr)_var(--col-w)] grid-rows-[minmax(0,1fr)] overflow-clip"
+      >
         <!-- izquierda: LIVE y clientes -->
-        <aside class="border-line flex min-h-0 flex-col gap-3 border-r p-3" :aria-label="t('app.left')">
+        <aside
+          class="border-line flex min-h-0 flex-col gap-3 border-r p-3"
+          :aria-label="t('app.left')"
+        >
           <LivePanel />
           <ClientsPanel />
         </aside>
 
         <!-- centro: globo -->
         <main class="min-h-0 min-w-0">
-          <GlobeStage class="size-full" @settings="store.settingsOpen = true" @fullscreen="toggleFullscreen" />
+          <GlobeStage
+            class="size-full"
+            @settings="store.settingsOpen = true"
+            @fullscreen="toggleFullscreen"
+          />
         </main>
 
         <!-- derecha: series y reparto -->
-        <aside class="border-line flex min-h-0 flex-col gap-3 border-l p-3" :aria-label="t('app.right')">
+        <aside
+          class="border-line flex min-h-0 flex-col gap-3 border-l p-3"
+          :aria-label="t('app.right')"
+        >
           <RatePanel />
           <TopDomainsPanel />
           <CategoriesPanel />

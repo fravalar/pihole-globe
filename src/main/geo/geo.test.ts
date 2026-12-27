@@ -10,10 +10,12 @@ import { isPublicDomain, normalizeDomain } from './domain-filter'
 import { createGeoService, type DnsResolver, type IpLocator } from './index'
 import { isPublicIp } from './ip'
 import { buildCountryMmdb } from './mmdb-fixture'
-import { TaskQueue } from './queue'
+import { QueueCancelled, TaskQueue } from './queue'
 
 /** Locator falso: tabla ip → país. */
-const locatorOf = (table: Record<string, string>): IpLocator => ({ country: (ip) => table[ip] ?? null })
+const locatorOf = (table: Record<string, string>): IpLocator => ({
+  country: (ip) => table[ip] ?? null,
+})
 
 /** Resolver falso con contador y respuesta por dominio. */
 function fakeResolver(answers: Record<string, string[] | Error>) {
@@ -31,20 +33,49 @@ function fakeResolver(answers: Record<string, string[] | Error>) {
 
 describe('filtro de dominios', () => {
   it.each([
-    'router.lan', 'nas.local', 'pi.hole.home.arpa', '1.168.192.in-addr.arpa', '8.8.8.8',
-    '::1', 'localhost', 'miservidor', 'foo.localhost', '', '.', 'a..b.com', 'bad name.com', 'x.internal',
+    'router.lan',
+    'nas.local',
+    'pi.hole.home.arpa',
+    '1.168.192.in-addr.arpa',
+    '8.8.8.8',
+    '::1',
+    'localhost',
+    'miservidor',
+    'foo.localhost',
+    '',
+    '.',
+    'a..b.com',
+    'bad name.com',
+    'x.internal',
   ])('descarta %j', (d) => {
     expect(isPublicDomain(normalizeDomain(d))).toBe(false)
   })
 
-  it.each(['example.com', 'www.google.es', 'xn--bcher-kva.de', 'a-b.c_d.net', 'EXAMPLE.COM.'])('acepta %j', (d) => {
-    expect(isPublicDomain(normalizeDomain(d))).toBe(true)
-  })
+  it.each(['example.com', 'www.google.es', 'xn--bcher-kva.de', 'a-b.c_d.net', 'EXAMPLE.COM.'])(
+    'acepta %j',
+    (d) => {
+      expect(isPublicDomain(normalizeDomain(d))).toBe(true)
+    },
+  )
 })
 
 describe('IP públicas', () => {
-  it.each(['0.0.0.0', '::', '::1', '127.0.0.1', '10.1.2.3', '192.168.1.33', '172.16.0.1', '100.64.0.1',
-    '169.254.1.1', 'fe80::1', 'fd00::1', '224.0.0.1', '::ffff:10.0.0.1', 'no-es-ip'])('rechaza %s', (ip) => {
+  it.each([
+    '0.0.0.0',
+    '::',
+    '::1',
+    '127.0.0.1',
+    '10.1.2.3',
+    '192.168.1.33',
+    '172.16.0.1',
+    '100.64.0.1',
+    '169.254.1.1',
+    'fe80::1',
+    'fd00::1',
+    '224.0.0.1',
+    '::ffff:10.0.0.1',
+    'no-es-ip',
+  ])('rechaza %s', (ip) => {
     expect(isPublicIp(ip)).toBe(false)
   })
   it.each(['8.8.8.8', '1.1.1.1', '2606:4700:4700::1111', '::ffff:8.8.8.8'])('acepta %s', (ip) => {
@@ -55,13 +86,48 @@ describe('IP públicas', () => {
 describe('centroides y CDN', () => {
   it('cubre todos los ISO alfa-2 oficiales con coordenadas válidas', () => {
     const dn = new Intl.DisplayNames('en', { type: 'region' })
-    const AMBIGUOUS = new Set(['AC', 'CP', 'DG', 'EA', 'EU', 'EZ', 'IC', 'QO', 'TA', 'UN', 'ZZ', 'XA', 'XB', 'CQ', 'AN', 'BU', 'CS', 'DD', 'DY', 'FX', 'HV', 'NH', 'RH', 'SU', 'TP', 'UK', 'VD', 'YD', 'YU', 'ZR'])
+    const AMBIGUOUS = new Set([
+      'AC',
+      'CP',
+      'DG',
+      'EA',
+      'EU',
+      'EZ',
+      'IC',
+      'QO',
+      'TA',
+      'UN',
+      'ZZ',
+      'XA',
+      'XB',
+      'CQ',
+      'AN',
+      'BU',
+      'CS',
+      'DD',
+      'DY',
+      'FX',
+      'HV',
+      'NH',
+      'RH',
+      'SU',
+      'TP',
+      'UK',
+      'VD',
+      'YD',
+      'YU',
+      'ZR',
+    ])
     const missing: string[] = []
     for (let a = 65; a <= 90; a++) {
       for (let b = 65; b <= 90; b++) {
         const cc = String.fromCharCode(a, b)
         let name: string | undefined
-        try { name = dn.of(cc) } catch { continue }
+        try {
+          name = dn.of(cc)
+        } catch {
+          continue
+        }
         if (name && name !== cc && !AMBIGUOUS.has(cc) && !COUNTRY_CENTROIDS[cc]) missing.push(cc)
       }
     }
@@ -124,12 +190,20 @@ describe('TaskQueue', () => {
   })
 
   describe('límite de tasa', () => {
-    beforeEach(() => { vi.useFakeTimers() })
-    afterEach(() => { vi.useRealTimers() })
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
     it('separa los inicios al menos minIntervalMs', async () => {
       const q = new TaskQueue(10, 100, 100)
       const starts: number[] = []
-      const jobs = [1, 2, 3].map(() => q.add(async () => { starts.push(Date.now()) }))
+      const jobs = [1, 2, 3].map(() =>
+        q.add(async () => {
+          starts.push(Date.now())
+        }),
+      )
       await vi.advanceTimersByTimeAsync(500)
       await Promise.all(jobs)
       expect(starts).toHaveLength(3)
@@ -143,8 +217,8 @@ describe('TaskQueue', () => {
     const first = q.add(() => new Promise<void>(() => {})) // nunca termina, ocupa el hueco
     const waiting = q.add(async () => 1)
     q.clear()
-    await expect(waiting).rejects.toThrow()
-    await expect(q.add(async () => 2)).rejects.toThrow()
+    await expect(waiting).rejects.toThrow(QueueCancelled)
+    await expect(q.add(async () => 2)).rejects.toThrow(QueueCancelled)
     void first
   })
 
@@ -174,21 +248,34 @@ describe('DNS wire', () => {
   })
 
   it('lanza con respuestas truncadas', () => {
-    expect(() => decodeResponse(Buffer.from([0, 0]))).toThrow()
+    expect(() => decodeResponse(Buffer.from([0, 0]))).toThrow('respuesta DNS demasiado corta')
   })
 })
 
 describe('lector mmdb real (fixture generado en el test)', () => {
   let dir = ''
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'geo-')) })
-  afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'geo-'))
+  })
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true })
+  })
 
   it('ubica IP con el paquete maxmind y el servicio devuelve el centroide', async () => {
     const dbPath = join(dir, 'fixture.mmdb')
     writeFileSync(dbPath, buildCountryMmdb({ '8.8.8.0/24': 'US', '81.0.0.0/8': 'ES' }))
-    const { r } = fakeResolver({ 'example.es': ['81.2.3.4'], 'example.us': ['8.8.8.8'], 'nada.org': ['9.9.9.9'] })
+    const { r } = fakeResolver({
+      'example.es': ['81.2.3.4'],
+      'example.us': ['8.8.8.8'],
+      'nada.org': ['9.9.9.9'],
+    })
     const svc = createGeoService({ enabled: true, dbPath, resolver: r })
-    expect(await svc.lookup('example.es')).toEqual({ cc: 'ES', lat: COUNTRY_CENTROIDS.ES![0], lon: COUNTRY_CENTROIDS.ES![1], approx: false })
+    expect(await svc.lookup('example.es')).toEqual({
+      cc: 'ES',
+      lat: COUNTRY_CENTROIDS.ES![0],
+      lon: COUNTRY_CENTROIDS.ES![1],
+      approx: false,
+    })
     expect((await svc.lookup('example.us')).cc).toBe('US')
     expect((await svc.lookup('nada.org')).cc).toBeNull()
     svc.dispose()
@@ -196,7 +283,11 @@ describe('lector mmdb real (fixture generado en el test)', () => {
 
   it('con dbPath inexistente devuelve cc null sin tocar la red', async () => {
     const { r, calls } = fakeResolver({ 'example.com': ['8.8.8.8'] })
-    const svc = createGeoService({ enabled: true, dbPath: join(dir, 'no-existe.mmdb'), resolver: r })
+    const svc = createGeoService({
+      enabled: true,
+      dbPath: join(dir, 'no-existe.mmdb'),
+      resolver: r,
+    })
     expect((await svc.lookup('example.com')).cc).toBeNull()
     expect(calls).toEqual([])
     svc.dispose()
@@ -209,7 +300,12 @@ describe('GeoService', () => {
   it('enabled=false: siempre null y sin red', async () => {
     const { r, calls } = fakeResolver({ 'example.com': ['8.8.8.8'] })
     const svc = createGeoService({ enabled: false, resolver: r, locator: loc })
-    expect(await svc.lookup('example.com')).toEqual({ cc: null, lat: null, lon: null, approx: false })
+    expect(await svc.lookup('example.com')).toEqual({
+      cc: null,
+      lat: null,
+      lon: null,
+      approx: false,
+    })
     expect(calls).toEqual([])
   })
 
@@ -226,7 +322,12 @@ describe('GeoService', () => {
     const { r } = fakeResolver({ 'example.com': ['8.8.8.8'] })
     const svc = createGeoService({ enabled: true, resolver: r, locator: loc })
     const g = await svc.lookup('Example.COM.')
-    expect(g).toEqual({ cc: 'US', lat: COUNTRY_CENTROIDS.US![0], lon: COUNTRY_CENTROIDS.US![1], approx: false })
+    expect(g).toEqual({
+      cc: 'US',
+      lat: COUNTRY_CENTROIDS.US![0],
+      lon: COUNTRY_CENTROIDS.US![1],
+      approx: false,
+    })
   })
 
   it('ignora 0.0.0.0, ::, privadas y toma la primera IP pública', async () => {
@@ -234,7 +335,11 @@ describe('GeoService', () => {
       'blocked.example.com': ['0.0.0.0', '::'],
       'mixed.example.com': ['0.0.0.0', '192.168.1.5', '81.2.3.4'],
     })
-    const svc = createGeoService({ enabled: true, resolver: r, locator: locatorOf({ '0.0.0.0': 'XX', '192.168.1.5': 'XX', '81.2.3.4': 'ES' }) })
+    const svc = createGeoService({
+      enabled: true,
+      resolver: r,
+      locator: locatorOf({ '0.0.0.0': 'XX', '192.168.1.5': 'XX', '81.2.3.4': 'ES' }),
+    })
     expect((await svc.lookup('blocked.example.com')).cc).toBeNull()
     expect((await svc.lookup('mixed.example.com')).cc).toBe('ES')
   })
@@ -249,7 +354,15 @@ describe('GeoService', () => {
   it('caché: la segunda consulta no repite la resolución; el TTL la caduca', async () => {
     let t = 1_000_000
     const { r, calls } = fakeResolver({ 'example.com': ['8.8.8.8'], 'nada.com': [] })
-    const svc = createGeoService({ enabled: true, resolver: r, locator: loc, now: () => t, positiveTtlMs: 1000, negativeTtlMs: 100, maxPerSecond: 1000 })
+    const svc = createGeoService({
+      enabled: true,
+      resolver: r,
+      locator: loc,
+      now: () => t,
+      positiveTtlMs: 1000,
+      negativeTtlMs: 100,
+      maxPerSecond: 1000,
+    })
     await svc.lookup('example.com')
     await svc.lookup('example.com')
     expect(calls).toEqual(['example.com'])
@@ -268,10 +381,22 @@ describe('GeoService', () => {
   it('deduplica peticiones en vuelo', async () => {
     let n = 0
     let release!: () => void
-    const gate = new Promise<void>((res) => { release = res })
-    const r: DnsResolver = { async resolve() { n++; await gate; return ['8.8.8.8'] } }
+    const gate = new Promise<void>((res) => {
+      release = res
+    })
+    const r: DnsResolver = {
+      async resolve() {
+        n++
+        await gate
+        return ['8.8.8.8']
+      },
+    }
     const svc = createGeoService({ enabled: true, resolver: r, locator: loc })
-    const all = Promise.all([svc.lookup('example.com'), svc.lookup('example.com'), svc.lookup('EXAMPLE.com')])
+    const all = Promise.all([
+      svc.lookup('example.com'),
+      svc.lookup('example.com'),
+      svc.lookup('EXAMPLE.com'),
+    ])
     await vi.waitFor(() => expect(n).toBe(1))
     release()
     const res = await all
@@ -292,7 +417,13 @@ describe('GeoService', () => {
         return ['8.8.8.8']
       },
     }
-    const svc = createGeoService({ enabled: true, resolver: r, locator: loc, concurrency: 2, maxPerSecond: 1000 })
+    const svc = createGeoService({
+      enabled: true,
+      resolver: r,
+      locator: loc,
+      concurrency: 2,
+      maxPerSecond: 1000,
+    })
     const all = Promise.all(Array.from({ length: 6 }, (_, i) => svc.lookup(`d${i}.example.com`)))
     for (let i = 0; i < 6; i++) {
       await vi.waitFor(() => expect(gates.length).toBeGreaterThan(i))
@@ -312,7 +443,8 @@ describe('GeoService', () => {
 
   it('el timeout corta resolvers colgados', async () => {
     const r: DnsResolver = {
-      resolve: (_d, signal) => new Promise((_res, rej) => signal.addEventListener('abort', () => rej(new Error('abort')))),
+      resolve: (_d, signal) =>
+        new Promise((_res, rej) => signal.addEventListener('abort', () => rej(new Error('abort')))),
     }
     const svc = createGeoService({ enabled: true, resolver: r, locator: loc, timeoutMs: 30 })
     expect((await svc.lookup('slow.example.com')).cc).toBeNull()
@@ -320,14 +452,33 @@ describe('GeoService', () => {
 
   it('un locator que lanza no rompe el servicio', async () => {
     const { r } = fakeResolver({ 'example.com': ['8.8.8.8'] })
-    const svc = createGeoService({ enabled: true, resolver: r, locator: { country() { throw new Error('boom') } } })
+    const svc = createGeoService({
+      enabled: true,
+      resolver: r,
+      locator: {
+        country() {
+          throw new Error('boom')
+        },
+      },
+    })
     expect((await svc.lookup('example.com')).cc).toBeNull()
   })
 
   it('dispose cancela la cola y las consultas posteriores devuelven null', async () => {
     const gates: (() => void)[] = []
-    const r: DnsResolver = { async resolve() { await new Promise<void>((res) => gates.push(res)); return ['8.8.8.8'] } }
-    const svc = createGeoService({ enabled: true, resolver: r, locator: loc, concurrency: 1, maxPerSecond: 1000 })
+    const r: DnsResolver = {
+      async resolve() {
+        await new Promise<void>((res) => gates.push(res))
+        return ['8.8.8.8']
+      },
+    }
+    const svc = createGeoService({
+      enabled: true,
+      resolver: r,
+      locator: loc,
+      concurrency: 1,
+      maxPerSecond: 1000,
+    })
     const p1 = svc.lookup('a.example.com')
     const p2 = svc.lookup('b.example.com')
     await vi.waitFor(() => expect(gates.length).toBe(1))

@@ -1,13 +1,54 @@
 import { describe, expect, it } from 'vitest'
 import type { CategoryId, FeedEvent, GeoResult, Outcome, Sev } from '@shared/types'
-import { arcTone, arcVisibility, DIM_OTHER_CC, FADE, GlobeModel, matchesFilter, MAX_ARCS, ringTone, SEG } from './model'
+import {
+  arcTone,
+  arcVisibility,
+  DIM_OTHER_CC,
+  FADE,
+  GlobeModel,
+  matchesFilter,
+  MAX_ARCS,
+  ringTone,
+  SEG,
+} from './model'
 import { fillArcPath, toXYZ } from './geo'
 
-function ev(o: Partial<{ cc: string | null; lat: number | null; lon: number | null; geo: GeoResult | null; category: CategoryId; sev: Sev; outcome: Outcome; client: string }> = {}): FeedEvent {
-  const geo = o.geo !== undefined ? o.geo : { cc: o.cc === undefined ? 'US' : o.cc, lat: o.lat === undefined ? 37 : o.lat, lon: o.lon === undefined ? -122 : o.lon, approx: false }
+function ev(
+  o: Partial<{
+    cc: string | null
+    lat: number | null
+    lon: number | null
+    geo: GeoResult | null
+    category: CategoryId
+    sev: Sev
+    outcome: Outcome
+    client: string
+  }> = {},
+): FeedEvent {
+  const geo =
+    o.geo !== undefined
+      ? o.geo
+      : {
+          cc: o.cc === undefined ? 'US' : o.cc,
+          lat: o.lat === undefined ? 37 : o.lat,
+          lon: o.lon === undefined ? -122 : o.lon,
+          approx: false,
+        }
   return {
-    query: { id: 1, time: 0, client: o.client ?? '192.168.1.10', clientName: null, domain: 'x.test', qtype: 'A', status: 'GRAVITY', outcome: o.outcome ?? 'allowed', replyMs: 1 },
-    category: o.category ?? 'other', sev: o.sev ?? 1, geo,
+    query: {
+      id: 1,
+      time: 0,
+      client: o.client ?? '192.168.1.10',
+      clientName: null,
+      domain: 'x.test',
+      qtype: 'A',
+      status: 'GRAVITY',
+      outcome: o.outcome ?? 'allowed',
+      replyMs: 1,
+    },
+    category: o.category ?? 'other',
+    sev: o.sev ?? 1,
+    geo,
   }
 }
 

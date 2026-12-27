@@ -129,7 +129,8 @@ export class PiholeFeed {
     if (items.length === 0) return
     let lists = new Map<number, string>()
     // Pi-hole también envía list_id en consultas permitidas (p. ej. CACHE); solo vale si la bloqueó una lista Gravity.
-    const byList = (i: PiholeQuery): boolean => i.listId !== null && /^GRAVITY/.test(i.query.status)
+    const byList = (i: PiholeQuery): boolean =>
+      i.listId !== null && i.query.status.startsWith('GRAVITY')
     if (items.some(byList)) {
       try {
         lists = await this.o.client.listNames()
@@ -142,7 +143,7 @@ export class PiholeFeed {
         domain: item.query.domain,
         status: item.query.status,
         cname: item.cname,
-        listName: byList(item) ? lists.get(item.listId as number) ?? null : null,
+        listName: byList(item) ? (lists.get(item.listId as number) ?? null) : null,
       })
       void this.withGeo(item.query.domain).then((geo) => {
         if (!this.running || gen !== this.generation) return
@@ -156,8 +157,14 @@ export class PiholeFeed {
     return new Promise((resolve) => {
       const t = setTimeout(() => resolve(null), timeoutMs)
       this.o.geo.lookup(domain).then(
-        (g) => { clearTimeout(t); resolve(g) },
-        () => { clearTimeout(t); resolve(null) },
+        (g) => {
+          clearTimeout(t)
+          resolve(g)
+        },
+        () => {
+          clearTimeout(t)
+          resolve(null)
+        },
       )
     })
   }

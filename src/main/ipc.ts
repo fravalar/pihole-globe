@@ -26,7 +26,8 @@ export function registerIpc(deps: IpcDeps): () => void {
     ipcMain.handle(channel, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
       // Solo responde a nuestro propio documento (no a iframes ni a navegaciones inesperadas).
       // Solo el frame principal de la ventana (no iframes).
-      if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) throw new Error('Origen no autorizado')
+      if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame)
+        throw new Error('Origen no autorizado')
       const url = event.senderFrame.url
       if (!deps.isTrustedUrl(url)) throw new Error('Origen no autorizado')
       return fn(...args)
@@ -44,18 +45,40 @@ export function registerIpc(deps: IpcDeps): () => void {
   handle(IPC.profileSelect, (id) => service.selectProfile(id))
   handle(IPC.trustCert, (profileId, fingerprint) => service.trustCert(profileId, fingerprint))
   handle(IPC.discover, () => service.discover())
-  handle(IPC.discoverCancel, () => { service.cancelDiscover() })
-  handle(IPC.feedStart, () => { service.startFeed() })
-  handle(IPC.feedStop, () => { service.stopFeed() })
+  handle(IPC.discoverCancel, () => {
+    service.cancelDiscover()
+  })
+  handle(IPC.feedStart, () => {
+    service.startFeed()
+  })
+  handle(IPC.feedStop, () => {
+    service.stopFeed()
+  })
   handle(IPC.summary, () => service.summary())
   handle(IPC.topBlocked, (limit) => service.topBlocked(validateLimit(limit)))
   handle(IPC.topAllowed, (limit) => service.topAllowed(validateLimit(limit)))
   handle(IPC.clients, (limit) => service.clients(validateLimit(limit)))
 
   const channels = [
-    IPC.settingsGet, IPC.settingsSet, IPC.passwordSet, IPC.passwordHas, IPC.connectionTest,
-    IPC.profileSave, IPC.profileRemove, IPC.profileSelect, IPC.trustCert, IPC.discover, IPC.discoverCancel,
-    IPC.feedStart, IPC.feedStop, IPC.summary, IPC.topBlocked, IPC.topAllowed, IPC.clients,
+    IPC.settingsGet,
+    IPC.settingsSet,
+    IPC.passwordSet,
+    IPC.passwordHas,
+    IPC.connectionTest,
+    IPC.profileSave,
+    IPC.profileRemove,
+    IPC.profileSelect,
+    IPC.trustCert,
+    IPC.discover,
+    IPC.discoverCancel,
+    IPC.feedStart,
+    IPC.feedStop,
+    IPC.summary,
+    IPC.topBlocked,
+    IPC.topAllowed,
+    IPC.clients,
   ]
-  return () => { for (const c of channels) ipcMain.removeHandler(c) }
+  return () => {
+    for (const c of channels) ipcMain.removeHandler(c)
+  }
 }

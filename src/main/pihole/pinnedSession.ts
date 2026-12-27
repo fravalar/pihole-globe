@@ -16,13 +16,24 @@ import { decideCert, fingerprintOfDer, CERT_REJECT } from './tls'
  * Como el resultado se cachea, si el pin cambia hay que crear una sesión nueva (otra partición) en vez de reutilizar esta;
  * `getPin` se consulta en cada verificación nueva.
  */
-export function createPinnedFetch(getPin: () => string | null): { fetch: typeof fetch; dispose(): void } {
-  const ses = session.fromPartition(`pihole-tls-${randomBytes(8).toString('hex')}`, { cache: false })
+export function createPinnedFetch(getPin: () => string | null): {
+  fetch: typeof fetch
+  dispose(): void
+} {
+  const ses = session.fromPartition(`pihole-tls-${randomBytes(8).toString('hex')}`, {
+    cache: false,
+  })
   ses.setCertificateVerifyProc((req, cb) => {
     try {
       // `certificate.data` es PEM; X509Certificate (node:crypto) lo parsea y `raw` es el DER sobre el que se calcula la huella.
       const fingerprint = fingerprintOfDer(new X509Certificate(req.certificate.data).raw)
-      cb(decideCert({ chainValid: req.verificationResult === 'OK' || req.verificationResult === 'net::OK', fingerprint, pin: getPin() }))
+      cb(
+        decideCert({
+          chainValid: req.verificationResult === 'OK' || req.verificationResult === 'net::OK',
+          fingerprint,
+          pin: getPin(),
+        }),
+      )
     } catch {
       // Certificado ilegible: nunca se acepta
       cb(CERT_REJECT)

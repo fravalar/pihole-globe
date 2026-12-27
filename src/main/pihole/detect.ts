@@ -17,7 +17,10 @@ const isObj = (v: unknown): v is Json => typeof v === 'object' && v !== null && 
  * Los fallos de red/certificado se propagan como PiholeError ('unreachable' | 'cert-untrusted').
  * No sigue redirecciones (un 3xx cuenta como "no es esa API") y solo toca el origen indicado.
  */
-export async function detectVersion(baseUrl: string, opts: DetectOptions = {}): Promise<PiholeApiVersion> {
+export async function detectVersion(
+  baseUrl: string,
+  opts: DetectOptions = {},
+): Promise<PiholeApiVersion> {
   let base: URL
   try {
     base = new URL(baseUrl)
@@ -56,7 +59,12 @@ export async function detectVersion(baseUrl: string, opts: DetectOptions = {}): 
   const v6 = await probe('/api/auth')
   if (isObj(v6.json)) {
     if ('session' in v6.json) return 'v6'
-    if ((v6.status === 401 || v6.status === 403) && isObj(v6.json['error']) && 'key' in v6.json['error']) return 'v6'
+    if (
+      (v6.status === 401 || v6.status === 403) &&
+      isObj(v6.json['error']) &&
+      'key' in v6.json['error']
+    )
+      return 'v6'
   }
 
   const v5 = await probe('/admin/api.php?version')

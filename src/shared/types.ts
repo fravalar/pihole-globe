@@ -59,7 +59,10 @@ export interface Summary {
   qps: number
 }
 
-export interface TopDomain { domain: string; count: number }
+export interface TopDomain {
+  domain: string
+  count: number
+}
 
 export interface ClientStat {
   ip: string
@@ -94,7 +97,14 @@ export interface FeedSource {
   clients(limit: number): Promise<ClientStat[]>
 }
 
-export type ConnectionState = 'idle' | 'connecting' | 'ok' | 'auth-failed' | 'unreachable' | 'cert-untrusted' | 'error'
+export type ConnectionState =
+  | 'idle'
+  | 'connecting'
+  | 'ok'
+  | 'auth-failed'
+  | 'unreachable'
+  | 'cert-untrusted'
+  | 'error'
 
 /** Versión de la API de Pi-hole: v5 (/admin/api.php, EOL) o v6 (/api/*). 'auto' = detectar. */
 export type PiholeApiVersion = 'v5' | 'v6'
@@ -205,7 +215,9 @@ export interface PreloadApi {
   /** prueba un perfil (omitido = activo): estado, versión detectada y, si el certificado no es fiable, su huella */
   testProfile(profileId?: string): Promise<TestResult>
   /** crea (sin `id`) o actualiza un perfil; la huella TLS solo se fija con `trustCert`. Devuelve los ajustes. */
-  saveProfile(profile: Partial<Omit<PiholeProfile, 'tlsFingerprint'>> & Pick<PiholeProfile, 'url'>): Promise<AppSettings>
+  saveProfile(
+    profile: Partial<Omit<PiholeProfile, 'tlsFingerprint'>> & Pick<PiholeProfile, 'url'>,
+  ): Promise<AppSettings>
   /** no se puede borrar el último perfil */
   removeProfile(id: string): Promise<AppSettings>
   /** cambia el perfil activo y reconecta */

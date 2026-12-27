@@ -6,7 +6,9 @@ import type { ConnectionState, FeedEvent, PreloadApi } from '@shared/types'
 function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
   const listener = (_e: IpcRendererEvent, payload: T): void => cb(payload)
   ipcRenderer.on(channel, listener)
-  return () => { ipcRenderer.removeListener(channel, listener) }
+  return () => {
+    ipcRenderer.removeListener(channel, listener)
+  }
 }
 
 // La contraseña solo se escribe (setPassword): ningún método la devuelve.

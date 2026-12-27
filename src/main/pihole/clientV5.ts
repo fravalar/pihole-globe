@@ -40,10 +40,23 @@ import { networkError, outcomeOf, PiholeError, type PiholeQuery } from './client
 
 /** Estados enteros de FTL v5 -> nombre estándar (el mismo que usa v6). */
 export const V5_STATUS: Record<number, string> = {
-  1: 'GRAVITY', 2: 'FORWARDED', 3: 'CACHE', 4: 'REGEX', 5: 'DENYLIST',
-  6: 'EXTERNAL_BLOCKED_IP', 7: 'EXTERNAL_BLOCKED_NULL', 8: 'EXTERNAL_BLOCKED_NXRA',
-  9: 'GRAVITY_CNAME', 10: 'REGEX_CNAME', 11: 'DENYLIST_CNAME',
-  12: 'RETRIED', 13: 'RETRIED_DNSSEC', 14: 'IN_PROGRESS', 15: 'DBBUSY', 16: 'SPECIAL_DOMAIN', 17: 'CACHE_STALE',
+  1: 'GRAVITY',
+  2: 'FORWARDED',
+  3: 'CACHE',
+  4: 'REGEX',
+  5: 'DENYLIST',
+  6: 'EXTERNAL_BLOCKED_IP',
+  7: 'EXTERNAL_BLOCKED_NULL',
+  8: 'EXTERNAL_BLOCKED_NXRA',
+  9: 'GRAVITY_CNAME',
+  10: 'REGEX_CNAME',
+  11: 'DENYLIST_CNAME',
+  12: 'RETRIED',
+  13: 'RETRIED_DNSSEC',
+  14: 'IN_PROGRESS',
+  15: 'DBBUSY',
+  16: 'SPECIAL_DOMAIN',
+  17: 'CACHE_STALE',
 }
 
 export function v5StatusName(code: number | null): string {
@@ -89,7 +102,11 @@ const nz = (v: unknown): number => num(v) ?? 0
 const str = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null)
 
 /** Consulta normalizada aún sin id. */
-export interface V5Row { query: Omit<PiholeQuery['query'], 'id'>; cname: string | null; listId: null }
+export interface V5Row {
+  query: Omit<PiholeQuery['query'], 'id'>
+  cname: string | null
+  listId: null
+}
 
 /** Normaliza una fila de `data[]`. Devuelve null si falta lo mínimo (instante y dominio). Sin id: lo pone el cliente. */
 export function normalizeV5Row(row: unknown): V5Row | null {
@@ -130,7 +147,10 @@ function splitSource(key: string): { ip: string; name: string | null } {
   return { ip: ip || name, name: name && name !== ip ? name : null }
 }
 
-interface Seen { time: number; count: number }
+interface Seen {
+  time: number
+  count: number
+}
 
 export class PiholeV5Client implements PiholeApi {
   readonly kind: PiholeApiVersion = 'v5'
@@ -168,7 +188,8 @@ export class PiholeV5Client implements PiholeApi {
   private async get(params: Params, script = 'api.php'): Promise<unknown> {
     const url = new URL(`/admin/${script}`, this.base)
     if (url.origin !== this.base.origin) throw new PiholeError('error', 'Destino no permitido')
-    for (const [k, v] of Object.entries(params)) if (v !== undefined) url.searchParams.set(k, String(v))
+    for (const [k, v] of Object.entries(params))
+      if (v !== undefined) url.searchParams.set(k, String(v))
     const password = await this.getPassword()
     if (password !== null && password !== '') url.searchParams.set('auth', v5Token(password))
     let res: Response
@@ -184,7 +205,11 @@ export class PiholeV5Client implements PiholeApi {
     }
     if (res.status === 401 || res.status === 403) {
       this.authOk = false
-      throw new PiholeError('auth-failed', `Pi-hole rechaza las credenciales (HTTP ${res.status})`, res.status)
+      throw new PiholeError(
+        'auth-failed',
+        `Pi-hole rechaza las credenciales (HTTP ${res.status})`,
+        res.status,
+      )
     }
     if (!res.ok) throw new PiholeError('error', `api.php: HTTP ${res.status}`, res.status)
     let text = ''
@@ -208,14 +233,19 @@ export class PiholeV5Client implements PiholeApi {
   /** v5 contesta 200 con `[]` (o sin el objeto esperado) a un endpoint protegido sin auth válida. */
   private authFailed(): PiholeError {
     this.authOk = false
-    return new PiholeError('auth-failed', 'Pi-hole no acepta la contraseña (respuesta vacía en endpoint protegido)', 200)
+    return new PiholeError(
+      'auth-failed',
+      'Pi-hole no acepta la contraseña (respuesta vacía en endpoint protegido)',
+      200,
+    )
   }
 
   /** Valida el token con `topItems` (devuelve `[]` de primer nivel sin auth y un objeto con ella). */
   private async verifyAuth(): Promise<void> {
     const body = await this.get({ topItems: 1 })
     if (!isObj(body)) {
-      if (body === null) throw new PiholeError('error', 'Respuesta inesperada del Pi-hole (¿es v5?)')
+      if (body === null)
+        throw new PiholeError('error', 'Respuesta inesperada del Pi-hole (¿es v5?)')
       throw this.authFailed()
     }
     this.authOk = true
@@ -248,11 +278,17 @@ export class PiholeV5Client implements PiholeApi {
    * la memoria queda acotada. Con `PiholeFeed`, `sinceMs` solo avanza, por lo que nada anterior vuelve a aparecer.
    * Si en un sondeo llegan más de `pageSize*maxPages`, se devuelven las más recientes.
    */
-  async queriesAfter(afterId: number, sinceMs: number, pageSize = 200, maxPages = 5): Promise<PiholeQuery[]> {
+  async queriesAfter(
+    afterId: number,
+    sinceMs: number,
+    pageSize = 200,
+    maxPages = 5,
+  ): Promise<PiholeQuery[]> {
     const fromSec = Math.max(0, Math.floor(sinceMs / 1000) - 1)
     const untilSec = Math.ceil(Date.now() / 1000) + 60
-    const rows = (await this.fetchRows({ getAllQueries: pageSize * maxPages, from: fromSec, until: untilSec }))
-      .filter((r) => r.query.time >= fromSec * 1000)
+    const rows = (
+      await this.fetchRows({ getAllQueries: pageSize * maxPages, from: fromSec, until: untilSec })
+    ).filter((r) => r.query.time >= fromSec * 1000)
     // el contador nunca retrocede respecto al `afterId` que maneja el consumidor
     if (afterId > this.lastId) this.lastId = afterId
     for (const [k, v] of this.seen) if (v.time < fromSec * 1000) this.seen.delete(k)
@@ -315,7 +351,10 @@ export class PiholeV5Client implements PiholeApi {
   async topDomains(blocked: boolean, limit: number): Promise<TopDomain[]> {
     const body = await this.get({ topItems: Math.max(1, Math.floor(limit)) })
     // sin auth válida v5 devuelve `[]` de primer nivel
-    if (!isObj(body)) throw body === null ? new PiholeError('error', 'Respuesta inesperada del Pi-hole (¿es v5?)') : this.authFailed()
+    if (!isObj(body))
+      throw body === null
+        ? new PiholeError('error', 'Respuesta inesperada del Pi-hole (¿es v5?)')
+        : this.authFailed()
     this.authOk = true
     const map = body[blocked ? 'top_ads' : 'top_queries']
     return Object.entries(isObj(map) ? map : {})
@@ -339,22 +378,36 @@ export class PiholeV5Client implements PiholeApi {
       }),
       this.devices(),
     ])
-    if (!isObj(all)) throw all === null ? new PiholeError('error', 'Respuesta inesperada del Pi-hole (¿es v5?)') : this.authFailed()
+    if (!isObj(all))
+      throw all === null
+        ? new PiholeError('error', 'Respuesta inesperada del Pi-hole (¿es v5?)')
+        : this.authFailed()
     this.authOk = true
     const blockedByIp = new Map<string, number>()
-    const bsrc = isObj(blocked) && isObj(blocked['top_sources_blocked']) ? blocked['top_sources_blocked'] : {}
+    const bsrc =
+      isObj(blocked) && isObj(blocked['top_sources_blocked']) ? blocked['top_sources_blocked'] : {}
     for (const [k, c] of Object.entries(bsrc)) blockedByIp.set(splitSource(k).ip, nz(c))
     const src = isObj(all['top_sources']) ? all['top_sources'] : {}
     return Object.entries(src)
       .map(([k, c]): ClientStat => {
         const s = splitSource(k)
         const d = devices.get(s.ip)
-        const stat: ClientStat = { ip: s.ip, name: s.name ?? d?.name ?? null, total: nz(c), blocked: blockedByIp.get(s.ip) ?? 0 }
+        const stat: ClientStat = {
+          ip: s.ip,
+          name: s.name ?? d?.name ?? null,
+          total: nz(c),
+          blocked: blockedByIp.get(s.ip) ?? 0,
+        }
         if (!d) return stat
         return {
           ...stat,
-          mac: d.mac, vendor: d.vendor, ips: d.ips.includes(s.ip) ? d.ips : [s.ip, ...d.ips], iface: d.iface,
-          firstSeen: d.firstSeen, lastQuery: d.lastQuery, numQueries: d.numQueries,
+          mac: d.mac,
+          vendor: d.vendor,
+          ips: d.ips.includes(s.ip) ? d.ips : [s.ip, ...d.ips],
+          iface: d.iface,
+          firstSeen: d.firstSeen,
+          lastQuery: d.lastQuery,
+          numQueries: d.numQueries,
         }
       })
       .sort((a, b) => b.total - a.total)
@@ -371,7 +424,8 @@ export class PiholeV5Client implements PiholeApi {
     const byIp = new Map<string, V5Device>(this.devicesCache?.byIp ?? [])
     try {
       const body = await this.get({ network: '' }, 'api_db.php')
-      const list = isObj(body) && Array.isArray(body['network']) ? (body['network'] as unknown[]) : []
+      const list =
+        isObj(body) && Array.isArray(body['network']) ? (body['network'] as unknown[]) : []
       for (const raw of list) {
         if (!isObj(raw)) continue
         const ipsRaw = Array.isArray(raw['ip']) ? (raw['ip'] as unknown[]) : []
@@ -387,7 +441,10 @@ export class PiholeV5Client implements PiholeApi {
         })
         if (ips.length === 0) continue
         const hw = str(raw['hwaddr'])
-        const sec = (v: unknown): number | null => { const t = num(v); return t !== null && t > 0 ? Math.round(t * 1000) : null }
+        const sec = (v: unknown): number | null => {
+          const t = num(v)
+          return t !== null && t > 0 ? Math.round(t * 1000) : null
+        }
         const shared = names.values().next().value ?? null
         for (const ip of ips) {
           byIp.set(ip, {
@@ -450,7 +507,8 @@ export class PiholeV5Client implements PiholeApi {
       if (t.n <= already) continue
       out.push({ query: { ...q, id: ++this.lastId }, cname: r.cname, listId: null })
     }
-    for (const [key, t] of tally) this.seen.set(key, { time: t.time, count: Math.max(t.n, this.seen.get(key)?.count ?? 0) })
+    for (const [key, t] of tally)
+      this.seen.set(key, { time: t.time, count: Math.max(t.n, this.seen.get(key)?.count ?? 0) })
     return out
   }
 }

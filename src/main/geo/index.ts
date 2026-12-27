@@ -91,7 +91,9 @@ export function createGeoService(opts: GeoOptions): GeoService {
         locatorFailedAt = now()
         return null
       })
-      .finally(() => { locatorOpening = null })
+      .finally(() => {
+        locatorOpening = null
+      })
     return locatorOpening
   }
 

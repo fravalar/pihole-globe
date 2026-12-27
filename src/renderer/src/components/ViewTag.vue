@@ -13,14 +13,22 @@ import { vTip } from './tip'
 const props = defineProps<{ compact?: boolean }>()
 const { t } = useI18n()
 const store = useFeedStore()
-const n = computed(() => (store.filter.clients.length ? store.selectedClients.length || store.filter.clients.length : 0))
+const n = computed(() =>
+  store.filter.clients.length ? store.selectedClients.length || store.filter.clients.length : 0,
+)
 const text = computed(() => t('plural.filtered', n.value))
 </script>
 
 <template>
-  <span v-if="n" class="text-ink-2 border-line inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs whitespace-nowrap" v-tip="props.compact ? text : undefined">
+  <span
+    v-if="n"
+    class="text-ink-2 border-line inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs whitespace-nowrap"
+    v-tip="props.compact ? text : undefined"
+  >
     <Icon name="filter" class="size-3" />
-    <template v-if="props.compact"><span aria-hidden="true">{{ n }}</span><span class="sr-only">{{ text }}</span></template>
+    <template v-if="props.compact"
+      ><span aria-hidden="true">{{ n }}</span><span class="sr-only">{{ text }}</span></template
+    >
     <template v-else>{{ text }}</template>
   </span>
 </template>
