@@ -1,6 +1,15 @@
 import type {
-  AppSettings, CertInfo, ClientStat, ConnectionState, DiscoveredPihole, FeedEvent, PiholeApiVersion, PiholeProfile,
-  Summary, TestResult, TopDomain,
+  AppSettings,
+  CertInfo,
+  ClientStat,
+  ConnectionState,
+  DiscoveredPihole,
+  FeedEvent,
+  PiholeApiVersion,
+  PiholeProfile,
+  Summary,
+  TestResult,
+  TopDomain,
 } from '@shared/types'
 import type { GeoOptions, GeoService } from './geo'
 import type { PiholeApi, PiholeApiOptions } from './pihole/api'
@@ -8,7 +17,14 @@ import { PiholeError } from './pihole/client'
 import { createPiholeApi } from './pihole/factory'
 import { detectVersion } from './pihole/detect'
 import { PiholeFeed, type FeedClient } from './pihole/feed'
-import { normalizeFingerprint, SettingsError, validateOptionalProfileId, validatePassword, validateProfileId, type SettingsStore } from './settings'
+import {
+  normalizeFingerprint,
+  SettingsError,
+  validateOptionalProfileId,
+  validatePassword,
+  validateProfileId,
+  type SettingsStore,
+} from './settings'
 
 /** Opciones de `detectVersion` (ver pihole/detect.ts). */
 export interface DetectVersionOptions {
@@ -40,7 +56,8 @@ export interface PiholeServiceDeps {
   discover?: (signal: AbortSignal) => Promise<DiscoveredPihole[]>
 }
 
-const defaultCreateApi = (version: PiholeApiVersion, opts: PiholeApiOptions): PiholeApi => createPiholeApi(version, opts)
+const defaultCreateApi = (version: PiholeApiVersion, opts: PiholeApiOptions): PiholeApi =>
+  createPiholeApi(version, opts)
 
 /**
  * Ciclo de vida de cliente + geo + feed del perfil activo. Se reconstruye cuando cambian el perfil, su URL,
@@ -93,7 +110,8 @@ export class PiholeService {
     const p = this.d.settings.getProfile()
     if (!p) throw new PiholeError('error', 'No hay ningún perfil de Pi-hole configurado')
     // Primer arranque: el perfil de fábrica no tiene URL y no se intenta conectar a nada.
-    if (p.url === '') throw new PiholeError('error', 'El perfil activo no tiene URL: configura tu Pi-hole')
+    if (p.url === '')
+      throw new PiholeError('error', 'El perfil activo no tiene URL: configura tu Pi-hole')
     return p
   }
 
@@ -111,7 +129,9 @@ export class PiholeService {
             if (gen === this.generation) this.api = api
             return api
           })
-          .finally(() => { if (this.apiPending === pending) this.apiPending = null })
+          .finally(() => {
+            if (this.apiPending === pending) this.apiPending = null
+          })
         this.apiPending = pending
       }
       const api = await this.apiPending
@@ -122,13 +142,17 @@ export class PiholeService {
   /** Cliente perezoso para el feed: resuelve versión y cliente en la primera llamada y tras cada reset. */
   private readonly lazyClient: FeedClient = {
     recentQueries: async (n) => (await this.getApi()).recentQueries(n),
-    queriesAfter: async (afterId, sinceMs, pageSize, maxPages) => (await this.getApi()).queriesAfter(afterId, sinceMs, pageSize, maxPages),
+    queriesAfter: async (afterId, sinceMs, pageSize, maxPages) =>
+      (await this.getApi()).queriesAfter(afterId, sinceMs, pageSize, maxPages),
     listNames: async () => (await this.getApi()).listNames(),
   }
 
   private getGeo(): GeoService {
     if (!this.geo) {
-      this.geo = this.d.createGeo({ enabled: this.d.settings.get().geoEnabled, dbPath: this.d.geoDbPath?.() })
+      this.geo = this.d.createGeo({
+        enabled: this.d.settings.get().geoEnabled,
+        dbPath: this.d.geoDbPath?.(),
+      })
     }
     return this.geo
   }
@@ -159,7 +183,9 @@ export class PiholeService {
   }
 
   /** Descarta cliente/geo (cerrando la sesión) y, si el feed estaba activo, lo relanza con la config nueva. */
-  async reset(opts: { client?: boolean; geo?: boolean } = { client: true, geo: true }): Promise<void> {
+  async reset(
+    opts: { client?: boolean; geo?: boolean } = { client: true, geo: true },
+  ): Promise<void> {
     const wasRunning = this.wantFeed
     this.feed?.stop()
     this.feed = null
@@ -195,7 +221,10 @@ export class PiholeService {
       const b = before.profiles.find((p) => p.id === id)
       const a = after.profiles.find((p) => p.id === id)
       if (b) this.versions.delete(this.versionKey(b))
-      const changed = !!b && !!a && (b.url !== a.url || b.apiVersion !== a.apiVersion || b.tlsFingerprint !== a.tlsFingerprint)
+      const changed =
+        !!b &&
+        !!a &&
+        (b.url !== a.url || b.apiVersion !== a.apiVersion || b.tlsFingerprint !== a.tlsFingerprint)
       if (changed && after.activeProfileId === id) await this.reset({ client: true })
     }
     return after
@@ -224,7 +253,8 @@ export class PiholeService {
     const pw = validatePassword(password)
     const id = validateOptionalProfileId(profileId)
     this.d.settings.setPassword(pw, id)
-    if (id === undefined || id === this.d.settings.get().activeProfileId) await this.reset({ client: true })
+    if (id === undefined || id === this.d.settings.get().activeProfileId)
+      await this.reset({ client: true })
   }
 
   hasPassword(profileId?: unknown): boolean {
@@ -243,10 +273,13 @@ export class PiholeService {
     if (!profile) throw new SettingsError('El perfil no existe')
     const info = await this.d.fetchCertInfo?.(profile.url)
     // Si el perfil cambió de URL mientras se leía el certificado, esa huella es de otro servidor.
-    if (this.d.settings.getProfile(id)?.url !== profile.url) throw new SettingsError('El perfil ha cambiado: vuelve a probar la conexión')
+    if (this.d.settings.getProfile(id)?.url !== profile.url)
+      throw new SettingsError('El perfil ha cambiado: vuelve a probar la conexión')
     if (!info) throw new SettingsError('No se pudo leer el certificado del servidor')
     if (normalizeFingerprint(info.fingerprint) !== fp) {
-      throw new SettingsError('El certificado del servidor ha cambiado: vuelve a probar la conexión')
+      throw new SettingsError(
+        'El certificado del servidor ha cambiado: vuelve a probar la conexión',
+      )
     }
     const after = this.d.settings.setTlsFingerprint(id, fp)
     this.versions.delete(this.versionKey(profile))
@@ -291,7 +324,11 @@ export class PiholeService {
 
     let cert: CertInfo | null = null
     if (state === 'cert-untrusted' && this.d.fetchCertInfo) {
-      try { cert = await this.d.fetchCertInfo(profile.url) } catch { cert = null }
+      try {
+        cert = await this.d.fetchCertInfo(profile.url)
+      } catch {
+        cert = null
+      }
     }
     // Con el feed activo él es quien gobierna el estado; la prueba solo informa al ajustar el perfil activo.
     if (isActive && !this.feed?.isRunning) this.d.sendState(state)

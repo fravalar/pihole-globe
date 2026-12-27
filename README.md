@@ -15,8 +15,8 @@ App de escritorio (Windows, Electron) que convierte las consultas DNS de tu Pi-h
 - **Paneles**: LIVE, consultas por segundo, top dominios bloqueados y permitidos, categorías, severidad y detalle por país.
 - **Varios Pi-hole**: perfiles con descubrimiento automático en la red local.
 
-| Cajón de cliente | Filtrado por varios clientes |
-| --- | --- |
+| Cajón de cliente                                                | Filtrado por varios clientes                                                 |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | ![Cajón de detalle de un cliente](docs/screenshots/cliente.png) | ![Dashboard filtrado por dos clientes](docs/screenshots/filtro-clientes.png) |
 
 ## Origen de los datos
@@ -68,25 +68,25 @@ npm run dist      # genera release/pihole-globe-win32-x64
 
 ## Scripts
 
-| Script | Qué hace |
-| --- | --- |
-| `npm run dev` | Electron en desarrollo (electron-vite). |
+| Script            | Qué hace                                                     |
+| ----------------- | ------------------------------------------------------------ |
+| `npm run dev`     | Electron en desarrollo (electron-vite).                      |
 | `npm run dev:web` | Solo el renderer en el navegador, con datos de demostración. |
-| `npm run build` | Compila main, preload y renderer. |
-| `npm run dist` | Compila y empaqueta con `@electron/packager` (Windows x64). |
-| `npm run icon` | Regenera los iconos de `build/`. |
-| `npm test` | Tests con Vitest. |
+| `npm run build`   | Compila main, preload y renderer.                            |
+| `npm run dist`    | Compila y empaqueta con `@electron/packager` (Windows x64).  |
+| `npm run icon`    | Regenera los iconos de `build/`.                             |
+| `npm test`        | Tests con Vitest.                                            |
 
 ## Atajos de teclado
 
-| Tecla | Acción |
-| --- | --- |
-| `Espacio` | Pausar o reanudar |
-| `1` `2` `3` | Velocidad x1, x2, x3 |
-| `R` | Giro automático del globo |
-| `F` | Pantalla completa |
-| `/` o `Ctrl+F` | Buscar cliente |
-| `Esc` | Cerrar paneles y cajones |
+| Tecla          | Acción                    |
+| -------------- | ------------------------- |
+| `Espacio`      | Pausar o reanudar         |
+| `1` `2` `3`    | Velocidad x1, x2, x3      |
+| `R`            | Giro automático del globo |
+| `F`            | Pantalla completa         |
+| `/` o `Ctrl+F` | Buscar cliente            |
+| `Esc`          | Cerrar paneles y cajones  |
 
 ## Stack
 

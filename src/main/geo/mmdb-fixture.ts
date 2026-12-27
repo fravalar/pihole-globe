@@ -47,7 +47,9 @@ export function buildCountryMmdb(ranges: Record<string, string>): Buffer {
   for (const [cidr, cc] of Object.entries(ranges)) {
     const [addr = '', lenStr = '32'] = cidr.split('/')
     const len = Number(lenStr)
-    const bits = addr.split('.').flatMap((o) => Number(o).toString(2).padStart(8, '0').split('').map(Number))
+    const bits = addr
+      .split('.')
+      .flatMap((o) => Number(o).toString(2).padStart(8, '0').split('').map(Number))
     let cur = 0
     for (let i = 0; i < len; i++) {
       const bit = bits[i] as 0 | 1
@@ -67,7 +69,8 @@ export function buildCountryMmdb(ranges: Record<string, string>): Buffer {
 
   const nodeCount = nodes.length
   const rec24 = (r: Ref): Buffer => {
-    const v = r === null ? nodeCount : 'node' in r ? r.node : nodeCount + 16 + (offsets.get(r.cc) as number)
+    const v =
+      r === null ? nodeCount : 'node' in r ? r.node : nodeCount + 16 + (offsets.get(r.cc) as number)
     return Buffer.from([(v >> 16) & 255, (v >> 8) & 255, v & 255])
   }
   const tree = Buffer.concat(nodes.flatMap(([l, r]) => [rec24(l), rec24(r)]))
@@ -79,9 +82,18 @@ export function buildCountryMmdb(ranges: Record<string, string>): Buffer {
     ['database_type', str('DBIP-Country-Lite')],
     ['description', map([['en', str('fixture')]])],
     ['ip_version', uint(5, 4)],
-    ['languages', Buffer.concat([Buffer.from([1 /* elementos */, 4 /* tipo array = 7 + 4 */]), str('en')])],
+    [
+      'languages',
+      Buffer.concat([Buffer.from([1 /* elementos */, 4 /* tipo array = 7 + 4 */]), str('en')]),
+    ],
     ['node_count', uint(6, nodeCount)],
     ['record_size', uint(5, 24)],
   ])
-  return Buffer.concat([tree, Buffer.alloc(16), ...data, Buffer.from('\xAB\xCD\xEFMaxMind.com', 'latin1'), meta])
+  return Buffer.concat([
+    tree,
+    Buffer.alloc(16),
+    ...data,
+    Buffer.from('\xAB\xCD\xEFMaxMind.com', 'latin1'),
+    meta,
+  ])
 }

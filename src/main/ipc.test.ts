@@ -5,14 +5,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IPC } from '../shared/types'
 
 type Frame = { url: string }
-type Handler = (event: { senderFrame?: Frame; sender?: { mainFrame: Frame } }, ...args: unknown[]) => unknown
+type Handler = (
+  event: { senderFrame?: Frame; sender?: { mainFrame: Frame } },
+  ...args: unknown[]
+) => unknown
 /** evento de un frame; por defecto es el frame principal (los iframes no lo son) */
-const ev = (url: string, main = true) => { const f = { url }; return { senderFrame: f, sender: { mainFrame: main ? f : { url } } } }
+const ev = (url: string, main = true) => {
+  const f = { url }
+  return { senderFrame: f, sender: { mainFrame: main ? f : { url } } }
+}
 const handlers = new Map<string, Handler>()
 vi.mock('electron', () => ({
   ipcMain: {
-    handle: (channel: string, fn: Handler) => { handlers.set(channel, fn) },
-    removeHandler: (channel: string) => { handlers.delete(channel) },
+    handle: (channel: string, fn: Handler) => {
+      handlers.set(channel, fn)
+    },
+    removeHandler: (channel: string) => {
+      handlers.delete(channel)
+    },
   },
 }))
 
@@ -26,7 +36,8 @@ const cipher = {
   decryptString: (b: Buffer) => b.toString('utf8'),
 }
 const OK = ev('http://localhost:5173/')
-const call = (channel: string, ...args: unknown[]) => Promise.resolve().then(() => handlers.get(channel)!(OK, ...args))
+const call = (channel: string, ...args: unknown[]) =>
+  Promise.resolve().then(() => handlers.get(channel)!(OK, ...args))
 
 let dir: string
 let off: () => void
@@ -35,16 +46,38 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'phg-ipc-'))
   const settings = createSettingsStore({ dir, cipher })
   const service = new PiholeService({
-    settings, sendState: () => {}, sendEvent: () => {},
-    createGeo: () => ({ lookup: async () => ({ cc: null, lat: null, lon: null, approx: false }), dispose: () => {} }),
+    settings,
+    sendState: () => {},
+    sendEvent: () => {},
+    createGeo: () => ({
+      lookup: async () => ({ cc: null, lat: null, lon: null, approx: false }),
+      dispose: () => {},
+    }),
   })
-  off = registerIpc({ service, settings, isTrustedUrl: (u) => u.startsWith('http://localhost:5173') })
+  off = registerIpc({
+    service,
+    settings,
+    isTrustedUrl: (u) => u.startsWith('http://localhost:5173'),
+  })
 })
-afterEach(() => { off(); rmSync(dir, { recursive: true, force: true }) })
+afterEach(() => {
+  off()
+  rmSync(dir, { recursive: true, force: true })
+})
 
 describe('registerIpc', () => {
   it('registra todos los canales de perfiles y los retira al terminar', () => {
-    for (const c of [IPC.profileSave, IPC.profileRemove, IPC.profileSelect, IPC.trustCert, IPC.discover, IPC.discoverCancel, IPC.connectionTest, IPC.passwordSet, IPC.passwordHas]) {
+    for (const c of [
+      IPC.profileSave,
+      IPC.profileRemove,
+      IPC.profileSelect,
+      IPC.trustCert,
+      IPC.discover,
+      IPC.discoverCancel,
+      IPC.connectionTest,
+      IPC.passwordSet,
+      IPC.passwordHas,
+    ]) {
       expect(handlers.has(c)).toBe(true)
     }
     off()
@@ -53,7 +86,9 @@ describe('registerIpc', () => {
   })
 
   it('rechaza peticiones de un origen no autorizado', () => {
-    expect(() => handlers.get(IPC.profileSave)!(ev('https://evil.example/'), { name: 'x', url: 'http://a.b' })).toThrow('Origen no autorizado')
+    expect(() =>
+      handlers.get(IPC.profileSave)!(ev('https://evil.example/'), { name: 'x', url: 'http://a.b' }),
+    ).toThrow('Origen no autorizado')
     expect(() => handlers.get(IPC.discover)!({}, undefined)).toThrow('Origen no autorizado')
   })
 
@@ -61,7 +96,9 @@ describe('registerIpc', () => {
     await expect(call(IPC.profileSave, { name: '', url: 'http://a.b' })).rejects.toThrow()
     await expect(call(IPC.profileSave, { name: 'X', url: 'file:///etc/passwd' })).rejects.toThrow()
     await expect(call(IPC.profileSave, 'texto')).rejects.toThrow()
-    const s = (await call(IPC.profileSave, { name: 'B', url: 'http://10.0.0.9' })) as { profiles: unknown[] }
+    const s = (await call(IPC.profileSave, { name: 'B', url: 'http://10.0.0.9' })) as {
+      profiles: unknown[]
+    }
     expect(s.profiles).toHaveLength(2)
   })
 
@@ -97,8 +134,15 @@ describe('registerIpc', () => {
   })
 
   it('settingsSet no puede tocar los perfiles', async () => {
-    await call(IPC.settingsSet, { profiles: [], activeProfileId: 'x', piholeUrl: 'http://evil.example' })
-    const s = (await call(IPC.settingsGet)) as { profiles: { url: string }[]; activeProfileId: string }
+    await call(IPC.settingsSet, {
+      profiles: [],
+      activeProfileId: 'x',
+      piholeUrl: 'http://evil.example',
+    })
+    const s = (await call(IPC.settingsGet)) as {
+      profiles: { url: string }[]
+      activeProfileId: string
+    }
     expect(s.profiles).toHaveLength(1)
     expect(s.profiles[0]!.url).not.toContain('evil')
     expect(s.activeProfileId).toBe('default')

@@ -10,7 +10,10 @@ export const FADE = 2600
 /** Vida media (ms) de la "actividad reciente" de un país: decide lo rojo que se pinta su punto. */
 const RECENT_TAU = 14000
 
-export interface LatLon { lat: number; lon: number }
+export interface LatLon {
+  lat: number
+  lon: number
+}
 
 /** Parte de `GlobeFilter` (GlobeView.vue) que necesita el modelo. */
 export interface ArcFilter {
@@ -69,7 +72,8 @@ export function arcVisibility(f: ArcFilter, a: Pick<Arc, 'client' | 'category' |
 }
 
 /** Igual que `arcVisibility`, pero estricto: true solo si el arco cumple los tres criterios. */
-export const matchesFilter = (f: ArcFilter, a: Pick<Arc, 'client' | 'category' | 'cc'>): boolean => arcVisibility(f, a) === 1
+export const matchesFilter = (f: ArcFilter, a: Pick<Arc, 'client' | 'category' | 'cc'>): boolean =>
+  arcVisibility(f, a) === 1
 
 /** solo si nadie indica el destino (demo del globo): los ajustes del usuario mandan */
 export const HOME_DEFAULT: LatLon = { lat: 0, lon: 0 }
@@ -92,9 +96,20 @@ export class GlobeModel {
   private pool: Arc[] = []
   private nextId = 1
 
-  constructor(home: LatLon = HOME_DEFAULT, private rnd: () => number = Math.random) {
+  constructor(
+    home: LatLon = HOME_DEFAULT,
+    private rnd: () => number = Math.random,
+  ) {
     this.home = { ...home }
-    for (const c of COUNTRIES) this.countries.set(c.cc, { cc: c.cc, lat: c.lat, lon: c.lon, count: 0, blocked: 0, recent: 0 })
+    for (const c of COUNTRIES)
+      this.countries.set(c.cc, {
+        cc: c.cc,
+        lat: c.lat,
+        lon: c.lon,
+        count: 0,
+        blocked: 0,
+        recent: 0,
+      })
   }
 
   setHome(home: LatLon): void {
@@ -107,11 +122,17 @@ export class GlobeModel {
     this.total++
     const g = e.geo
     const cc = g?.cc ?? null
-    if (!g || !cc) { this.unlocated++; return null }
+    if (!g || !cc) {
+      this.unlocated++
+      return null
+    }
     const known = this.countries.get(cc)
     const lat = g.lat ?? known?.lat ?? null
     const lon = g.lon ?? known?.lon ?? null
-    if (lat === null || lon === null) { this.unlocated++; return null }
+    if (lat === null || lon === null) {
+      this.unlocated++
+      return null
+    }
 
     let stat = known
     if (!stat) {
@@ -167,6 +188,9 @@ export class GlobeModel {
 
   /** Los `n` países con más consultas (solo los que tienen alguna). */
   topCountries(n: number): CountryStat[] {
-    return [...this.countries.values()].filter((c) => c.count > 0).sort((a, b) => b.count - a.count).slice(0, n)
+    return [...this.countries.values()]
+      .filter((c) => c.count > 0)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, n)
   }
 }

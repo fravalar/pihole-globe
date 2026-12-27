@@ -2,8 +2,21 @@ import { isIP } from 'node:net'
 
 /** Sufijos de TLD/zonas que nunca existen en Internet público. */
 const LOCAL_SUFFIXES = [
-  'lan', 'local', 'localdomain', 'localhost', 'home', 'internal', 'intranet',
-  'corp', 'private', 'invalid', 'test', 'example', 'onion', 'home.arpa', 'arpa',
+  'lan',
+  'local',
+  'localdomain',
+  'localhost',
+  'home',
+  'internal',
+  'intranet',
+  'corp',
+  'private',
+  'invalid',
+  'test',
+  'example',
+  'onion',
+  'home.arpa',
+  'arpa',
 ]
 
 /** Normaliza: minúsculas, sin punto final ni espacios. */

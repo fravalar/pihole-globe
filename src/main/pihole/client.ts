@@ -1,4 +1,11 @@
-import type { ClientStat, DnsQuery, Outcome, PiholeApiVersion, Summary, TopDomain } from '@shared/types'
+import type {
+  ClientStat,
+  DnsQuery,
+  Outcome,
+  PiholeApiVersion,
+  Summary,
+  TopDomain,
+} from '@shared/types'
 import type { PiholeApi, PiholeApiOptions } from './api'
 
 /**
@@ -78,9 +85,17 @@ export type PiholeClientOptions = PiholeApiOptions
 
 /** Estados que Pi-hole cuenta como bloqueados. Ver mapeo en `outcomeOf`. */
 const BLOCKED_STATUSES = new Set([
-  'GRAVITY', 'REGEX', 'DENYLIST', 'BLACKLIST', 'WILDCARD',
-  'GRAVITY_CNAME', 'REGEX_CNAME', 'DENYLIST_CNAME', 'BLACKLIST_CNAME',
-  'DBBUSY', 'SPECIAL_DOMAIN',
+  'GRAVITY',
+  'REGEX',
+  'DENYLIST',
+  'BLACKLIST',
+  'WILDCARD',
+  'GRAVITY_CNAME',
+  'REGEX_CNAME',
+  'DENYLIST_CNAME',
+  'BLACKLIST_CNAME',
+  'DBBUSY',
+  'SPECIAL_DOMAIN',
 ])
 const CACHED_STATUSES = new Set(['CACHE', 'CACHE_STALE'])
 
@@ -94,7 +109,8 @@ const CACHED_STATUSES = new Set(['CACHE', 'CACHE_STALE'])
  */
 export function outcomeOf(status: string | null | undefined): Outcome {
   const s = (status ?? '').toUpperCase()
-  if (BLOCKED_STATUSES.has(s) || s.startsWith('EXTERNAL_BLOCKED') || s.endsWith('_CNAME')) return 'blocked'
+  if (BLOCKED_STATUSES.has(s) || s.startsWith('EXTERNAL_BLOCKED') || s.endsWith('_CNAME'))
+    return 'blocked'
   if (CACHED_STATUSES.has(s)) return 'cached'
   return 'allowed'
 }
@@ -183,7 +199,9 @@ export class PiholeClient implements PiholeApi {
     if (force) this.sid = null
     if (this.sid !== null) return
     if (!this.loginInFlight) {
-      this.loginInFlight = this.doLogin().finally(() => { this.loginInFlight = null })
+      this.loginInFlight = this.doLogin().finally(() => {
+        this.loginInFlight = null
+      })
     }
     return this.loginInFlight
   }
@@ -196,13 +214,19 @@ export class PiholeClient implements PiholeApi {
       return
     }
     const res = await this.send('POST', '/api/auth', undefined, { password })
-    if (res.status === 401 || res.status === 403) throw new PiholeError('auth-failed', 'Contraseña rechazada por el Pi-hole', res.status)
-    if (res.status === 429) throw new PiholeError('error', 'Demasiados intentos de login (HTTP 429)', 429)
+    if (res.status === 401 || res.status === 403)
+      throw new PiholeError('auth-failed', 'Contraseña rechazada por el Pi-hole', res.status)
+    if (res.status === 429)
+      throw new PiholeError('error', 'Demasiados intentos de login (HTTP 429)', 429)
     if (!res.ok) throw new PiholeError('error', `Login: HTTP ${res.status}`, res.status)
     const body: unknown = await safeJson(res)
     const session = isObj(body) && isObj(body['session']) ? body['session'] : null
     if (!session || session['valid'] !== true) {
-      throw new PiholeError('auth-failed', 'Sesión no válida (¿2FA activo? Usa una contraseña de aplicación)', res.status)
+      throw new PiholeError(
+        'auth-failed',
+        'Sesión no válida (¿2FA activo? Usa una contraseña de aplicación)',
+        res.status,
+      )
     }
     // sid null + valid=true: Pi-hole sin contraseña.
     this.sid = str(session['sid']) ?? ''
@@ -224,11 +248,18 @@ export class PiholeClient implements PiholeApi {
 
   // ---------------------------------------------------------------- HTTP
 
-  private async send(method: 'GET' | 'POST' | 'DELETE', path: string, sid?: string, body?: unknown, params?: Record<string, string | number | boolean | undefined>): Promise<Response> {
+  private async send(
+    method: 'GET' | 'POST' | 'DELETE',
+    path: string,
+    sid?: string,
+    body?: unknown,
+    params?: Record<string, string | number | boolean | undefined>,
+  ): Promise<Response> {
     const url = new URL(path, this.base)
     // Solo se hacen peticiones al host configurado.
     if (url.origin !== this.base.origin) throw new PiholeError('error', 'Destino no permitido')
-    for (const [k, v] of Object.entries(params ?? {})) if (v !== undefined) url.searchParams.set(k, String(v))
+    for (const [k, v] of Object.entries(params ?? {}))
+      if (v !== undefined) url.searchParams.set(k, String(v))
     const headers: Record<string, string> = { Accept: 'application/json' }
     if (sid) headers['X-FTL-SID'] = sid
     if (body !== undefined) headers['Content-Type'] = 'application/json'
@@ -246,7 +277,10 @@ export class PiholeClient implements PiholeApi {
   }
 
   /** GET autenticado; ante 401/403 reautentica UNA vez y reintenta. */
-  private async get(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<unknown> {
+  private async get(
+    path: string,
+    params?: Record<string, string | number | boolean | undefined>,
+  ): Promise<unknown> {
     await this.login()
     const used = this.sid
     let res = await this.send('GET', path, used ?? undefined, undefined, params)
@@ -257,7 +291,11 @@ export class PiholeClient implements PiholeApi {
       res = await this.send('GET', path, this.sid ?? undefined, undefined, params)
       if (res.status === 401 || res.status === 403) {
         this.sid = null
-        throw new PiholeError('auth-failed', `Pi-hole rechaza la sesión (HTTP ${res.status})`, res.status)
+        throw new PiholeError(
+          'auth-failed',
+          `Pi-hole rechaza la sesión (HTTP ${res.status})`,
+          res.status,
+        )
       }
     }
     if (!res.ok) throw new PiholeError('error', `${path}: HTTP ${res.status}`, res.status)
@@ -277,7 +315,11 @@ export class PiholeClient implements PiholeApi {
    * y sirve para paginar hacia atrás.
    */
   async queries(opts: { length: number; fromSec?: number; cursor?: number }): Promise<QueriesPage> {
-    const body = await this.get('/api/queries', { length: opts.length, from: opts.fromSec, cursor: opts.cursor })
+    const body = await this.get('/api/queries', {
+      length: opts.length,
+      from: opts.fromSec,
+      cursor: opts.cursor,
+    })
     const raw = isObj(body) && Array.isArray(body['queries']) ? (body['queries'] as unknown[]) : []
     const items = raw.map(normalizeQuery).filter((q): q is PiholeQuery => q !== null)
     const cursor = isObj(body) ? num(body['cursor']) : null
@@ -289,7 +331,12 @@ export class PiholeClient implements PiholeApi {
    * Usa `from` (con margen) para acotar el trabajo del servidor y `cursor` para paginar hacia atrás
    * si llegaron más de `pageSize` desde el último sondeo (máx. `maxPages` páginas).
    */
-  async queriesAfter(afterId: number, sinceMs: number, pageSize = 200, maxPages = 5): Promise<PiholeQuery[]> {
+  async queriesAfter(
+    afterId: number,
+    sinceMs: number,
+    pageSize = 200,
+    maxPages = 5,
+  ): Promise<PiholeQuery[]> {
     const fromSec = Math.max(0, Math.floor(sinceMs / 1000) - 5)
     const out: PiholeQuery[] = []
     let cursor: number | undefined
@@ -298,7 +345,8 @@ export class PiholeClient implements PiholeApi {
       const fresh = res.items.filter((q) => q.query.id > afterId)
       out.push(...fresh)
       // Página incompleta o ya llegamos a lo conocido: no hay más.
-      if (res.rawCount < pageSize || fresh.length < res.items.length || res.items.length === 0) break
+      if (res.rawCount < pageSize || fresh.length < res.items.length || res.items.length === 0)
+        break
       const minId = Math.min(...res.items.map((q) => q.query.id))
       cursor = minId - 1
     }
@@ -354,12 +402,22 @@ export class PiholeClient implements PiholeApi {
     for (const c of clientList(blocked)) blockedByIp.set(c.ip, c.count)
     return clientList(all).map((c): ClientStat => {
       const d = devices.get(c.ip)
-      const stat: ClientStat = { ip: c.ip, name: c.name ?? d?.name ?? null, total: c.count, blocked: blockedByIp.get(c.ip) ?? 0 }
+      const stat: ClientStat = {
+        ip: c.ip,
+        name: c.name ?? d?.name ?? null,
+        total: c.count,
+        blocked: blockedByIp.get(c.ip) ?? 0,
+      }
       if (!d) return stat
       return {
         ...stat,
-        mac: d.mac, vendor: d.vendor, ips: d.ips.includes(c.ip) ? d.ips : [c.ip, ...d.ips], iface: d.iface,
-        firstSeen: d.firstSeen, lastQuery: d.lastQuery, numQueries: d.numQueries,
+        mac: d.mac,
+        vendor: d.vendor,
+        ips: d.ips.includes(c.ip) ? d.ips : [c.ip, ...d.ips],
+        iface: d.iface,
+        firstSeen: d.firstSeen,
+        lastQuery: d.lastQuery,
+        numQueries: d.numQueries,
       }
     })
   }
@@ -380,8 +438,12 @@ export class PiholeClient implements PiholeApi {
     if (this.devicesCache && now - this.devicesCache.at < 60_000) return this.devicesCache.byIp
     const byIp = new Map<string, DeviceInfo>(this.devicesCache?.byIp ?? [])
     try {
-      const body = await this.get('/api/network/devices', { max_devices: MAX_DEVICES, max_addresses: MAX_ADDRESSES })
-      const list = isObj(body) && Array.isArray(body['devices']) ? (body['devices'] as unknown[]) : []
+      const body = await this.get('/api/network/devices', {
+        max_devices: MAX_DEVICES,
+        max_addresses: MAX_ADDRESSES,
+      })
+      const list =
+        isObj(body) && Array.isArray(body['devices']) ? (body['devices'] as unknown[]) : []
       for (const raw of list) {
         const dev = parseDevice(raw)
         if (!dev) continue
@@ -427,13 +489,23 @@ export class PiholeClient implements PiholeApi {
       if (!isObj(h)) return []
       const t = num(h['timestamp'])
       if (t === null) return []
-      return [{ time: Math.round(t * 1000), total: nz(h['total']), cached: nz(h['cached']), blocked: nz(h['blocked']), forwarded: nz(h['forwarded']) }]
+      return [
+        {
+          time: Math.round(t * 1000),
+          total: nz(h['total']),
+          cached: nz(h['cached']),
+          blocked: nz(h['blocked']),
+          forwarded: nz(h['forwarded']),
+        },
+      ]
     })
   }
 }
 
 /** Un elemento de `devices[]`; null si no trae ninguna IP. Los timestamps de Pi-hole son segundos. */
-function parseDevice(raw: unknown): { ips: string[]; names: Map<string, string>; info: DeviceInfo } | null {
+function parseDevice(
+  raw: unknown,
+): { ips: string[]; names: Map<string, string>; info: DeviceInfo } | null {
   if (!isObj(raw) || !Array.isArray(raw['ips'])) return null
   const ips: string[] = []
   const names = new Map<string, string>()
@@ -447,7 +519,10 @@ function parseDevice(raw: unknown): { ips: string[]; names: Map<string, string>;
   }
   if (ips.length === 0) return null
   const hw = str(raw['hwaddr'])
-  const sec = (v: unknown): number | null => { const n = num(v); return n !== null && n > 0 ? Math.round(n * 1000) : null }
+  const sec = (v: unknown): number | null => {
+    const n = num(v)
+    return n !== null && n > 0 ? Math.round(n * 1000) : null
+  }
   return {
     ips,
     names,
@@ -485,8 +560,13 @@ async function safeJson(res: Response): Promise<unknown> {
 }
 
 const CERT_CODES = new Set([
-  'DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
-  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'CERT_HAS_EXPIRED', 'CERT_NOT_YET_VALID', 'ERR_TLS_CERT_ALTNAME_INVALID',
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'CERT_HAS_EXPIRED',
+  'CERT_NOT_YET_VALID',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
 ])
 
 /**
@@ -496,7 +576,11 @@ const CERT_CODES = new Set([
  */
 export function networkError(e: unknown): PiholeError {
   const code = errorCode(e)
-  if (CERT_CODES.has(code) || /^ERR_CERT/.test(code) || (e instanceof Error && /ERR_CERT_|ERR_SSL_/.test(e.message))) {
+  if (
+    CERT_CODES.has(code) ||
+    code.startsWith('ERR_CERT') ||
+    (e instanceof Error && /ERR_CERT_|ERR_SSL_/.test(e.message))
+  ) {
     return new PiholeError('cert-untrusted', `Certificado no fiable (${code})`)
   }
   return new PiholeError('unreachable', `Pi-hole no responde (${code})`)

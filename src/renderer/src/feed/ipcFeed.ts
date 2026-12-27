@@ -1,4 +1,11 @@
-import type { ClientStat, FeedEvent, FeedSource, PreloadApi, Summary, TopDomain } from '@shared/types'
+import type {
+  ClientStat,
+  FeedEvent,
+  FeedSource,
+  PreloadApi,
+  Summary,
+  TopDomain,
+} from '@shared/types'
 
 /** FeedSource sobre `window.api` (preload de Electron): el main hace el sondeo y empuja los eventos. */
 export class IpcFeed implements FeedSource {
@@ -13,8 +20,16 @@ export class IpcFeed implements FeedSource {
     }
   }
 
-  summary(): Promise<Summary> { return this.api.summary() }
-  topBlocked(limit: number): Promise<TopDomain[]> { return this.api.topBlocked(limit) }
-  topAllowed(limit: number): Promise<TopDomain[]> { return this.api.topAllowed(limit) }
-  clients(limit: number): Promise<ClientStat[]> { return this.api.clients(limit) }
+  summary(): Promise<Summary> {
+    return this.api.summary()
+  }
+  topBlocked(limit: number): Promise<TopDomain[]> {
+    return this.api.topBlocked(limit)
+  }
+  topAllowed(limit: number): Promise<TopDomain[]> {
+    return this.api.topAllowed(limit)
+  }
+  clients(limit: number): Promise<ClientStat[]> {
+    return this.api.clients(limit)
+  }
 }

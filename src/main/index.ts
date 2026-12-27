@@ -46,7 +46,11 @@ function findGeoDb(): string | undefined {
  * Icono de la app: build/icon.ico en Windows (nítido en barra de tareas y Alt+Tab), PNG en el resto.
  * app.getAppPath() es la raíz del proyecto tanto en dev (electron-vite) como al ejecutar `electron .` sobre out/.
  */
-const APP_ICON = join(app.getAppPath(), 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png')
+const APP_ICON = join(
+  app.getAppPath(),
+  'build',
+  process.platform === 'win32' ? 'icon.ico' : 'icon.png',
+)
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -99,11 +103,12 @@ void app.whenReady().then(() => {
     getFetch: pinnedMgr.getFetch,
     onProfileRemoved: pinnedMgr.forget,
     fetchCertInfo: (url) => fetchCertInfo(url),
-    discover: (signal) => discoverPiholes({
-      signal,
-      detect: (url, o) => detectVersion(url, { timeoutMs: o.timeoutMs }),
-      detectInsecure: (url, o) => pinnedMgr.detectInsecure(url, { timeoutMs: o.timeoutMs }),
-    }),
+    discover: (signal) =>
+      discoverPiholes({
+        signal,
+        detect: (url, o) => detectVersion(url, { timeoutMs: o.timeoutMs }),
+        detectInsecure: (url, o) => pinnedMgr.detectInsecure(url, { timeoutMs: o.timeoutMs }),
+      }),
     sendState: (s: ConnectionState) => sendToRenderer(IPC.connectionState, s),
     sendEvent: (e: FeedEvent) => sendToRenderer(IPC.feedEvent, e),
     createGeo: createGeoService,
@@ -114,15 +119,22 @@ void app.whenReady().then(() => {
   registerIpc({ service, settings, isTrustedUrl })
 
   createWindow()
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  })
 })
 
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})
 
 // Al salir se cierra la sesión del Pi-hole (DELETE /api/auth) antes de terminar, con tope de 3 s.
 app.on('before-quit', (e) => {
   if (quitting || !service) return
   e.preventDefault()
   quitting = true
-  void Promise.race([service.dispose(), new Promise((r) => setTimeout(r, 3000))]).finally(() => { pinned?.dispose(); app.quit() })
+  void Promise.race([service.dispose(), new Promise((r) => setTimeout(r, 3000))]).finally(() => {
+    pinned?.dispose()
+    app.quit()
+  })
 })

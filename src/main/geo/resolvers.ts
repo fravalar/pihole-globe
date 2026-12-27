@@ -44,8 +44,13 @@ export function createDohResolver(opts: DohOptions = {}): DnsResolver {
     if (session && !session.closed && !session.destroyed) return session
     const s = http2Connect(endpoint.origin)
     s.unref()
-    s.on('error', () => { if (session === s) session = null; s.destroy() })
-    s.on('close', () => { if (session === s) session = null })
+    s.on('error', () => {
+      if (session === s) session = null
+      s.destroy()
+    })
+    s.on('close', () => {
+      if (session === s) session = null
+    })
     session = s
     return s
   }
@@ -57,7 +62,11 @@ export function createDohResolver(opts: DohOptions = {}): DnsResolver {
     async resolve(domain, signal) {
       const types = [QTYPE.A, QTYPE.AAAA]
       const settled = await Promise.allSettled(
-        types.map((t) => (format === 'json' ? queryJson(endpoint, domain, t, signal) : queryWire(getSession, endpoint, domain, t, signal))),
+        types.map((t) =>
+          format === 'json'
+            ? queryJson(endpoint, domain, t, signal)
+            : queryWire(getSession, endpoint, domain, t, signal),
+        ),
       )
       const ips = settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
       // Si ambas fallaron, propaga el error para que el servicio lo trate como fallo de red.
@@ -99,7 +108,9 @@ function queryWire(
     signal.addEventListener('abort', onAbort, { once: true })
     const chunks: Buffer[] = []
     let status = 0
-    req.on('response', (h) => { status = Number(h[':status']) })
+    req.on('response', (h) => {
+      status = Number(h[':status'])
+    })
     req.on('data', (c: Buffer) => chunks.push(c))
     req.on('error', (e) => finish(e))
     req.on('end', () => {
@@ -115,7 +126,12 @@ function queryWire(
   })
 }
 
-async function queryJson(endpoint: URL, domain: string, qtype: number, signal: AbortSignal): Promise<string[]> {
+async function queryJson(
+  endpoint: URL,
+  domain: string,
+  qtype: number,
+  signal: AbortSignal,
+): Promise<string[]> {
   const url = new URL(endpoint)
   url.searchParams.set('name', domain)
   url.searchParams.set('type', qtype === QTYPE.A ? 'A' : 'AAAA')

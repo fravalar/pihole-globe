@@ -1,33 +1,85 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import type { ClientStat, ConnectionState, FeedEvent, FeedSource, PreloadApi, Summary, TestResult } from '../../../shared/types'
+import type {
+  ClientStat,
+  ConnectionState,
+  FeedEvent,
+  FeedSource,
+  PreloadApi,
+  Summary,
+  TestResult,
+} from '../../../shared/types'
 import { DEFAULT_SETTINGS } from '../../../shared/types'
 import { useFeedStore, type Bridge } from './feed'
 
-const ev = (id: number, over: Partial<FeedEvent> = {}, outcome: 'blocked' | 'allowed' = 'allowed'): FeedEvent => ({
-  query: { id, time: 1000 + id, client: '192.168.1.34', clientName: null, domain: `d${id}.example`, qtype: 'A', status: 'FORWARDED', outcome, replyMs: 5 },
-  category: 'other', sev: 1, geo: { cc: 'DE', lat: 50, lon: 8, approx: false }, ...over,
+const ev = (
+  id: number,
+  over: Partial<FeedEvent> = {},
+  outcome: 'blocked' | 'allowed' = 'allowed',
+): FeedEvent => ({
+  query: {
+    id,
+    time: 1000 + id,
+    client: '192.168.1.34',
+    clientName: null,
+    domain: `d${id}.example`,
+    qtype: 'A',
+    status: 'FORWARDED',
+    outcome,
+    replyMs: 5,
+  },
+  category: 'other',
+  sev: 1,
+  geo: { cc: 'DE', lat: 50, lon: 8, approx: false },
+  ...over,
 })
 
-const SUMMARY: Summary = { total: 10, blocked: 3, percentBlocked: 30, uniqueDomains: 5, activeClients: 2, cached: 1, qps: 1 }
+const SUMMARY: Summary = {
+  total: 10,
+  blocked: 3,
+  percentBlocked: 30,
+  uniqueDomains: 5,
+  activeClients: 2,
+  cached: 1,
+  qps: 1,
+}
 
 const OK_RESULT: TestResult = { state: 'ok', version: 'v6', cert: null }
-const PROFILE_B = { id: '22222222-2222-4222-8222-222222222222', name: 'Raspberry', url: 'http://10.0.0.9', apiVersion: 'v5' as const, tlsFingerprint: null }
+const PROFILE_B = {
+  id: '22222222-2222-4222-8222-222222222222',
+  name: 'Raspberry',
+  url: 'http://10.0.0.9',
+  apiVersion: 'v5' as const,
+  tlsFingerprint: null,
+}
 
-function makeBridge(over: { summary?: () => Promise<Summary>; test?: () => Promise<TestResult>; clients?: ClientStat[] } = {}) {
+function makeBridge(
+  over: {
+    summary?: () => Promise<Summary>
+    test?: () => Promise<TestResult>
+    clients?: ClientStat[]
+  } = {},
+) {
   let emit: (e: FeedEvent) => void = () => {}
   let connCb: (s: ConnectionState) => void = () => {}
   const source: FeedSource = {
-    start: (cb) => { emit = cb; return () => {} },
+    start: (cb) => {
+      emit = cb
+      return () => {}
+    },
     summary: over.summary ?? (() => Promise.resolve(SUMMARY)),
     topBlocked: () => Promise.resolve([{ domain: 'ads.example', count: 4 }]),
     topAllowed: () => Promise.resolve([]),
-    clients: () => Promise.resolve(over.clients ?? [{ ip: '192.168.1.34', name: null, total: 10, blocked: 3 }]),
+    clients: () =>
+      Promise.resolve(over.clients ?? [{ ip: '192.168.1.34', name: null, total: 10, blocked: 3 }]),
   }
   const api = {
     getSettings: () => Promise.resolve({ ...DEFAULT_SETTINGS }),
     hasPassword: () => Promise.resolve(false),
-    onConnectionState: (cb: (s: ConnectionState) => void) => { connCb = cb; return () => {} },
+    onConnectionState: (cb: (s: ConnectionState) => void) => {
+      connCb = cb
+      return () => {}
+    },
     testProfile: over.test ?? (() => Promise.resolve(OK_RESULT)),
     setSettings: (p: object) => Promise.resolve({ ...DEFAULT_SETTINGS, ...p }),
     setPassword: vi.fn(() => Promise.resolve()),
@@ -37,7 +89,13 @@ function makeBridge(over: { summary?: () => Promise<Summary>; test?: () => Promi
         : [...DEFAULT_SETTINGS.profiles, PROFILE_B]
       return Promise.resolve({ ...DEFAULT_SETTINGS, profiles })
     }),
-    selectProfile: vi.fn((id: string) => Promise.resolve({ ...DEFAULT_SETTINGS, profiles: [...DEFAULT_SETTINGS.profiles, PROFILE_B], activeProfileId: id })),
+    selectProfile: vi.fn((id: string) =>
+      Promise.resolve({
+        ...DEFAULT_SETTINGS,
+        profiles: [...DEFAULT_SETTINGS.profiles, PROFILE_B],
+        activeProfileId: id,
+      }),
+    ),
     removeProfile: vi.fn(() => Promise.resolve({ ...DEFAULT_SETTINGS })),
     trustCert: vi.fn(() => Promise.resolve({ ...DEFAULT_SETTINGS })),
     discover: vi.fn(() => Promise.resolve([])),
@@ -48,8 +106,14 @@ function makeBridge(over: { summary?: () => Promise<Summary>; test?: () => Promi
 }
 
 describe('feed store', () => {
-  beforeEach(() => { vi.useFakeTimers(); setActivePinia(createPinia()) })
-  afterEach(() => { useFeedStore().detach(); vi.useRealTimers() })
+  beforeEach(() => {
+    vi.useFakeTimers()
+    setActivePinia(createPinia())
+  })
+  afterEach(() => {
+    useFeedStore().detach()
+    vi.useRealTimers()
+  })
 
   it('pasa de cargando a listo al llegar el primer resumen', async () => {
     const s = useFeedStore()
@@ -146,8 +210,14 @@ describe('feed store', () => {
 
   it('testProfile propaga el estado y devuelve el resultado completo', async () => {
     const s = useFeedStore()
-    const cert = { fingerprint: 'ab'.repeat(32), subject: 'CN=pi.hole', validTo: '2031-01-01T00:00:00.000Z' }
-    const b = makeBridge({ test: () => Promise.resolve({ state: 'cert-untrusted', version: null, cert }) })
+    const cert = {
+      fingerprint: 'ab'.repeat(32),
+      subject: 'CN=pi.hole',
+      validTo: '2031-01-01T00:00:00.000Z',
+    }
+    const b = makeBridge({
+      test: () => Promise.resolve({ state: 'cert-untrusted', version: null, cert }),
+    })
     s.attach(b.bridge)
     await vi.advanceTimersByTimeAsync(10)
     const r = await s.testProfile()
@@ -216,12 +286,41 @@ describe('feed store', () => {
 
   describe('clientes', () => {
     const CLIENTS: ClientStat[] = [
-      { ip: '10.0.0.1', name: 'Portátil', total: 100, blocked: 10, mac: 'AA:BB:CC:00:00:01', vendor: 'Dell', ips: ['10.0.0.1', 'fd00::1'], lastQuery: 5000 },
-      { ip: 'fd00::1', name: null, total: 50, blocked: 20, mac: 'aa:bb:cc:00:00:01', ips: ['10.0.0.1', 'fd00::1'], lastQuery: 9000 },
-      { ip: '10.0.0.2', name: 'Móvil', total: 300, blocked: 150, mac: '11:22:33:44:55:66', vendor: 'Apple' },
+      {
+        ip: '10.0.0.1',
+        name: 'Portátil',
+        total: 100,
+        blocked: 10,
+        mac: 'AA:BB:CC:00:00:01',
+        vendor: 'Dell',
+        ips: ['10.0.0.1', 'fd00::1'],
+        lastQuery: 5000,
+      },
+      {
+        ip: 'fd00::1',
+        name: null,
+        total: 50,
+        blocked: 20,
+        mac: 'aa:bb:cc:00:00:01',
+        ips: ['10.0.0.1', 'fd00::1'],
+        lastQuery: 9000,
+      },
+      {
+        ip: '10.0.0.2',
+        name: 'Móvil',
+        total: 300,
+        blocked: 150,
+        mac: '11:22:33:44:55:66',
+        vendor: 'Apple',
+      },
       { ip: '10.0.0.3', name: null, total: 20, blocked: 0 },
     ]
-    const evc = (id: number, client: string, over: Partial<FeedEvent> = {}, outcome: 'blocked' | 'allowed' = 'allowed'): FeedEvent => {
+    const evc = (
+      id: number,
+      client: string,
+      over: Partial<FeedEvent> = {},
+      outcome: 'blocked' | 'allowed' = 'allowed',
+    ): FeedEvent => {
       const e = ev(id, over, outcome)
       e.query.client = client
       return e
@@ -339,7 +438,10 @@ describe('feed store', () => {
       s.toggleClient('10.0.0.1') // dispositivo: 2 IPs
       expect(s.viewCatCounts).toEqual({ ads: 2, tracking: 0, malware: 0, telemetry: 0, other: 0 })
       expect(s.viewSevCounts).toEqual([0, 2, 0, 0])
-      expect(s.viewTopBlocked).toEqual([{ domain: 'd1.example', count: 1 }, { domain: 'd2.example', count: 1 }])
+      expect(s.viewTopBlocked).toEqual([
+        { domain: 'd1.example', count: 1 },
+        { domain: 'd2.example', count: 1 },
+      ])
       expect(s.viewTopAllowed).toEqual([])
       s.toggleClient('10.0.0.3', true)
       expect(s.viewCatCounts).toEqual({ ads: 2, tracking: 2, malware: 0, telemetry: 0, other: 0 })
@@ -357,8 +459,17 @@ describe('feed store', () => {
 
     it('el detalle trae dominios, qtypes, países y recientes del dispositivo', async () => {
       const { s, b } = await setup()
-      b.push(evc(1, '10.0.0.1', { category: 'ads', geo: { cc: 'DE', lat: 0, lon: 0, approx: false } }))
-      b.push(evc(2, 'fd00::1', { category: 'ads', geo: { cc: 'FR', lat: 0, lon: 0, approx: false } }, 'blocked'))
+      b.push(
+        evc(1, '10.0.0.1', { category: 'ads', geo: { cc: 'DE', lat: 0, lon: 0, approx: false } }),
+      )
+      b.push(
+        evc(
+          2,
+          'fd00::1',
+          { category: 'ads', geo: { cc: 'FR', lat: 0, lon: 0, approx: false } },
+          'blocked',
+        ),
+      )
       await vi.advanceTimersByTimeAsync(1300)
       const d = s.clientDetail('fd00::1')!
       expect(d.row.ip).toBe('10.0.0.1')
@@ -420,7 +531,10 @@ describe('feed store', () => {
 
     it('needsSetup refleja un perfil sin URL', async () => {
       const { s } = await setup()
-      s.settings = { ...s.settings, profiles: [{ ...s.settings.profiles[0]!, url: 'http://pihole.test' }] }
+      s.settings = {
+        ...s.settings,
+        profiles: [{ ...s.settings.profiles[0]!, url: 'http://pihole.test' }],
+      }
       expect(s.needsSetup).toBe(false)
       s.settings = { ...s.settings, profiles: [{ ...s.settings.profiles[0]!, url: '' }] }
       expect(s.needsSetup).toBe(true)

@@ -3,7 +3,17 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { CATEGORY_COLOR } from './catalog'
 import { buildEarth, dotTexture } from './earth'
 import { toXYZ } from './geo'
-import { arcVisibility, type ArcFilter, FADE, GlobeModel, MAX_ARCS, SEG, type ArcTone, type CountryStat, type RingTone } from './model'
+import {
+  arcVisibility,
+  type ArcFilter,
+  FADE,
+  GlobeModel,
+  MAX_ARCS,
+  SEG,
+  type ArcTone,
+  type CountryStat,
+  type RingTone,
+} from './model'
 import { bindTip } from './tip'
 
 export interface GlobeColors {
@@ -122,14 +132,24 @@ export class GlobeScene {
   /** fps medio de los últimos ~60 fotogramas (para medir) */
   fps = 0
 
-  constructor(private canvas: HTMLCanvasElement, private labels: HTMLElement, readonly model: GlobeModel, private opts: GlobeSceneOpts) {
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private labels: HTMLElement,
+    readonly model: GlobeModel,
+    private opts: GlobeSceneOpts,
+  ) {
     const col = opts.colors
     this.ink = new THREE.Color(col.ink)
     this.accent = new THREE.Color(col.accent)
     this.tones = {
-      ads: new THREE.Color(CATEGORY_COLOR.ads), tracking: new THREE.Color(CATEGORY_COLOR.tracking), malware: new THREE.Color(CATEGORY_COLOR.malware),
-      telemetry: new THREE.Color(CATEGORY_COLOR.telemetry), other: new THREE.Color(CATEGORY_COLOR.other),
-      severe: this.accent.clone(), blocked: new THREE.Color(col.mint), neutral: this.ink.clone(),
+      ads: new THREE.Color(CATEGORY_COLOR.ads),
+      tracking: new THREE.Color(CATEGORY_COLOR.tracking),
+      malware: new THREE.Color(CATEGORY_COLOR.malware),
+      telemetry: new THREE.Color(CATEGORY_COLOR.telemetry),
+      other: new THREE.Color(CATEGORY_COLOR.other),
+      severe: this.accent.clone(),
+      blocked: new THREE.Color(col.mint),
+      neutral: this.ink.clone(),
     }
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2))
@@ -147,20 +167,40 @@ export class GlobeScene {
     this.controls.maxPolarAngle = Math.PI * 0.88
     this.controls.autoRotate = !opts.reduced
     this.controls.autoRotateSpeed = 0.4
-    this.controls.addEventListener('start', () => { this.controls.autoRotate = false; this.focusT = 1; clearTimeout(this.resumeTimer) })
+    this.controls.addEventListener('start', () => {
+      this.controls.autoRotate = false
+      this.focusT = 1
+      clearTimeout(this.resumeTimer)
+    })
     this.controls.addEventListener('end', () => {
       if (opts.reduced) return
       clearTimeout(this.resumeTimer)
-      this.resumeTimer = window.setTimeout(() => { if (!this.selected) this.controls.autoRotate = this.rotate }, 4000)
+      this.resumeTimer = window.setTimeout(() => {
+        if (!this.selected) this.controls.autoRotate = this.rotate
+      }, 4000)
     })
 
     this.disposables.push(...buildEarth(this.scene, this.tex, col))
 
     // puntos de país: más rojos y brillantes cuanto más activos
     this.dotGeo = new THREE.BufferGeometry()
-    this.dotGeo.setAttribute('position', new THREE.BufferAttribute(this.dotPos, 3).setUsage(THREE.DynamicDrawUsage))
-    this.dotGeo.setAttribute('color', new THREE.BufferAttribute(this.dotCol, 4).setUsage(THREE.DynamicDrawUsage))
-    const dotMat = new THREE.PointsMaterial({ size: 0.028, map: this.tex, vertexColors: true, transparent: true, alphaTest: 0.1, depthWrite: false, sizeAttenuation: true })
+    this.dotGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(this.dotPos, 3).setUsage(THREE.DynamicDrawUsage),
+    )
+    this.dotGeo.setAttribute(
+      'color',
+      new THREE.BufferAttribute(this.dotCol, 4).setUsage(THREE.DynamicDrawUsage),
+    )
+    const dotMat = new THREE.PointsMaterial({
+      size: 0.028,
+      map: this.tex,
+      vertexColors: true,
+      transparent: true,
+      alphaTest: 0.1,
+      depthWrite: false,
+      sizeAttenuation: true,
+    })
     const dots = new THREE.Points(this.dotGeo, dotMat)
     dots.frustumCulled = false
     this.scene.add(dots)
@@ -168,8 +208,19 @@ export class GlobeScene {
 
     // país seleccionado
     const selGeo = new THREE.BufferGeometry()
-    selGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3).setUsage(THREE.DynamicDrawUsage))
-    const selMat = new THREE.PointsMaterial({ color: this.ink, size: 0.075, map: this.tex, transparent: true, opacity: 0.5, depthWrite: false, sizeAttenuation: true })
+    selGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array(3), 3).setUsage(THREE.DynamicDrawUsage),
+    )
+    const selMat = new THREE.PointsMaterial({
+      color: this.ink,
+      size: 0.075,
+      map: this.tex,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+      sizeAttenuation: true,
+    })
     this.selDot = new THREE.Points(selGeo, selMat)
     this.selDot.frustumCulled = false
     this.selDot.visible = false
@@ -178,8 +229,19 @@ export class GlobeScene {
 
     // casa: destino de todos los arcos
     const homeGeo = new THREE.BufferGeometry()
-    homeGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3).setUsage(THREE.DynamicDrawUsage))
-    const homeMat = new THREE.PointsMaterial({ color: this.ink, size: 0.05, map: this.tex, transparent: true, opacity: 0.95, depthWrite: false, sizeAttenuation: true })
+    homeGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array(3), 3).setUsage(THREE.DynamicDrawUsage),
+    )
+    const homeMat = new THREE.PointsMaterial({
+      color: this.ink,
+      size: 0.05,
+      map: this.tex,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+      sizeAttenuation: true,
+    })
     this.homeDot = new THREE.Points(homeGeo, homeMat)
     this.homeDot.frustumCulled = false
     this.scene.add(this.homeDot)
@@ -189,9 +251,19 @@ export class GlobeScene {
 
     // arcos
     const arcGeo = new THREE.BufferGeometry()
-    arcGeo.setAttribute('position', new THREE.BufferAttribute(this.arcPos, 3).setUsage(THREE.DynamicDrawUsage))
-    arcGeo.setAttribute('color', new THREE.BufferAttribute(this.arcCol, 4).setUsage(THREE.DynamicDrawUsage))
-    const arcMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })
+    arcGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(this.arcPos, 3).setUsage(THREE.DynamicDrawUsage),
+    )
+    arcGeo.setAttribute(
+      'color',
+      new THREE.BufferAttribute(this.arcCol, 4).setUsage(THREE.DynamicDrawUsage),
+    )
+    const arcMat = new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+    })
     this.arcs = new THREE.LineSegments(arcGeo, arcMat)
     this.arcs.frustumCulled = false
     this.scene.add(this.arcs)
@@ -199,9 +271,23 @@ export class GlobeScene {
 
     // cabeza del cometa
     const headGeo = new THREE.BufferGeometry()
-    headGeo.setAttribute('position', new THREE.BufferAttribute(this.headPos, 3).setUsage(THREE.DynamicDrawUsage))
-    headGeo.setAttribute('color', new THREE.BufferAttribute(this.headCol, 4).setUsage(THREE.DynamicDrawUsage))
-    const headMat = new THREE.PointsMaterial({ size: 0.035, map: this.tex, vertexColors: true, transparent: true, alphaTest: 0.05, depthWrite: false, sizeAttenuation: true })
+    headGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(this.headPos, 3).setUsage(THREE.DynamicDrawUsage),
+    )
+    headGeo.setAttribute(
+      'color',
+      new THREE.BufferAttribute(this.headCol, 4).setUsage(THREE.DynamicDrawUsage),
+    )
+    const headMat = new THREE.PointsMaterial({
+      size: 0.035,
+      map: this.tex,
+      vertexColors: true,
+      transparent: true,
+      alphaTest: 0.05,
+      depthWrite: false,
+      sizeAttenuation: true,
+    })
     this.heads = new THREE.Points(headGeo, headMat)
     this.heads.frustumCulled = false
     this.scene.add(this.heads)
@@ -209,11 +295,29 @@ export class GlobeScene {
 
     // anillos de impacto
     this.ringGeo = new THREE.BufferGeometry()
-    this.ringGeo.setAttribute('position', new THREE.BufferAttribute(this.ringPos, 3).setUsage(THREE.DynamicDrawUsage))
-    this.ringGeo.setAttribute('aBirth', new THREE.BufferAttribute(this.ringBirth, 1).setUsage(THREE.DynamicDrawUsage))
-    this.ringGeo.setAttribute('aStr', new THREE.BufferAttribute(this.ringStr, 1).setUsage(THREE.DynamicDrawUsage))
-    this.ringGeo.setAttribute('aColor', new THREE.BufferAttribute(this.ringCol, 3).setUsage(THREE.DynamicDrawUsage))
-    this.ringMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uPx: { value: 600 } }, vertexShader: RING_VS, fragmentShader: RING_FS })
+    this.ringGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(this.ringPos, 3).setUsage(THREE.DynamicDrawUsage),
+    )
+    this.ringGeo.setAttribute(
+      'aBirth',
+      new THREE.BufferAttribute(this.ringBirth, 1).setUsage(THREE.DynamicDrawUsage),
+    )
+    this.ringGeo.setAttribute(
+      'aStr',
+      new THREE.BufferAttribute(this.ringStr, 1).setUsage(THREE.DynamicDrawUsage),
+    )
+    this.ringGeo.setAttribute(
+      'aColor',
+      new THREE.BufferAttribute(this.ringCol, 3).setUsage(THREE.DynamicDrawUsage),
+    )
+    this.ringMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { uTime: { value: 0 }, uPx: { value: 600 } },
+      vertexShader: RING_VS,
+      fragmentShader: RING_FS,
+    })
     const rings = new THREE.Points(this.ringGeo, this.ringMat)
     rings.frustumCulled = false
     this.scene.add(rings)
@@ -263,7 +367,9 @@ export class GlobeScene {
       this.focusFrom.copy(this.camera.position).normalize()
       this.focusT = this.opts.reduced ? 1 : 0
     } else if (!this.opts.reduced) {
-      this.resumeTimer = window.setTimeout(() => { this.controls.autoRotate = this.rotate }, 3000)
+      this.resumeTimer = window.setTimeout(() => {
+        this.controls.autoRotate = this.rotate
+      }, 3000)
     }
   }
 
@@ -273,9 +379,11 @@ export class GlobeScene {
     if (!w || !h) return
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
-    this.camera.fov = w / h >= 1 ? 40 : (2 * Math.atan(Math.tan((40 * Math.PI) / 360) / (w / h)) * 180) / Math.PI
+    this.camera.fov =
+      w / h >= 1 ? 40 : (2 * Math.atan(Math.tan((40 * Math.PI) / 360) / (w / h)) * 180) / Math.PI
     this.camera.updateProjectionMatrix()
-    this.ringMat.uniforms.uPx!.value = (h * this.renderer.getPixelRatio()) / (2 * Math.tan((this.camera.fov * Math.PI) / 360))
+    this.ringMat.uniforms.uPx!.value =
+      (h * this.renderer.getPixelRatio()) / (2 * Math.tan((this.camera.fov * Math.PI) / 360))
   }
 
   start(): void {
@@ -304,7 +412,10 @@ export class GlobeScene {
     this.drainImpacts()
     this.pulseOrigin()
     this.drawArcs()
-    if (now - this.lastSlow > 300) { this.lastSlow = now; this.slow() }
+    if (now - this.lastSlow > 300) {
+      this.lastSlow = now
+      this.slow()
+    }
     if (this.focusT < 1 && this.selected) this.focusStep(real)
     this.controls.rotateSpeed = 0.55 * Math.min(1, (this.camera.position.length() - 1) / 2.7)
     this.controls.update()
@@ -318,13 +429,17 @@ export class GlobeScene {
     this.ringPos.set(pos, i * 3)
     this.ringBirth[i] = this.clock
     this.ringStr[i] = strength
-    this.ringCol[i * 3] = c.r; this.ringCol[i * 3 + 1] = c.g; this.ringCol[i * 3 + 2] = c.b
-    for (const k of ['position', 'aBirth', 'aStr', 'aColor']) this.ringGeo.attributes[k]!.needsUpdate = true
+    this.ringCol[i * 3] = c.r
+    this.ringCol[i * 3 + 1] = c.g
+    this.ringCol[i * 3 + 2] = c.b
+    for (const k of ['position', 'aBirth', 'aStr', 'aColor'])
+      this.ringGeo.attributes[k]!.needsUpdate = true
   }
 
   /** Con un país seleccionado emite un anillo en bucle sobre él para localizar el origen en el globo. */
   private pulseOrigin(): void {
-    if (!this.selected || this.opts.reduced || this.paused || this.clock - this.pulseAt < 0.9) return
+    if (!this.selected || this.opts.reduced || this.paused || this.clock - this.pulseAt < 0.9)
+      return
     this.pulseAt = this.clock
     const c = this.model.countries.get(this.selected)
     if (c) this.addRing(toXYZ(c.lat, c.lon, 1.006), this.ink, 0.7)
@@ -364,18 +479,33 @@ export class GlobeScene {
         const o = base + s * 2
         const po = o * 3
         const q = s * 3
-        this.arcPos[po] = p[q]!; this.arcPos[po + 1] = p[q + 1]!; this.arcPos[po + 2] = p[q + 2]!
-        this.arcPos[po + 3] = p[q + 3]!; this.arcPos[po + 4] = p[q + 4]!; this.arcPos[po + 5] = p[q + 5]!
+        this.arcPos[po] = p[q]!
+        this.arcPos[po + 1] = p[q + 1]!
+        this.arcPos[po + 2] = p[q + 2]!
+        this.arcPos[po + 3] = p[q + 3]!
+        this.arcPos[po + 4] = p[q + 4]!
+        this.arcPos[po + 5] = p[q + 5]!
         const co = o * 4
-        this.arcCol[co] = c.r; this.arcCol[co + 1] = c.g; this.arcCol[co + 2] = c.b; this.arcCol[co + 3] = al[s]!
-        this.arcCol[co + 4] = c.r; this.arcCol[co + 5] = c.g; this.arcCol[co + 6] = c.b; this.arcCol[co + 7] = al[s + 1]!
+        this.arcCol[co] = c.r
+        this.arcCol[co + 1] = c.g
+        this.arcCol[co + 2] = c.b
+        this.arcCol[co + 3] = al[s]!
+        this.arcCol[co + 4] = c.r
+        this.arcCol[co + 5] = c.g
+        this.arcCol[co + 6] = c.b
+        this.arcCol[co + 7] = al[s + 1]!
       }
       n++
       if (h < 1) {
         const q = Math.round(h * SEG) * 3
-        this.headPos[hn * 3] = p[q]!; this.headPos[hn * 3 + 1] = p[q + 1]!; this.headPos[hn * 3 + 2] = p[q + 2]!
+        this.headPos[hn * 3] = p[q]!
+        this.headPos[hn * 3 + 1] = p[q + 1]!
+        this.headPos[hn * 3 + 2] = p[q + 2]!
         const ho = hn * 4
-        this.headCol[ho] = c.r; this.headCol[ho + 1] = c.g; this.headCol[ho + 2] = c.b; this.headCol[ho + 3] = vis
+        this.headCol[ho] = c.r
+        this.headCol[ho + 1] = c.g
+        this.headCol[ho + 2] = c.b
+        this.headCol[ho + 3] = vis
         hn++
       }
     }
@@ -401,14 +531,18 @@ export class GlobeScene {
       const r = Math.min(1, c.recent / 6)
       tmp.copy(this.ink).lerp(this.accent, Math.min(1, r * 1.6))
       const keep = !this.selected || c.cc === this.selected
-      this.dotCol.set([tmp.r, tmp.g, tmp.b, (0.3 + 0.7 * Math.min(1, r * 1.4)) * (keep ? 1 : 0.22)], i * 4)
+      this.dotCol.set(
+        [tmp.r, tmp.g, tmp.b, (0.3 + 0.7 * Math.min(1, r * 1.4)) * (keep ? 1 : 0.22)],
+        i * 4,
+      )
     })
     this.dotGeo.attributes.color!.needsUpdate = true
 
     const top = this.model.topCountries(LABELS).map((c) => c.cc)
     if (this.selected && !top.includes(this.selected)) top.push(this.selected)
     this.labelOn = top
-    for (const [cc, el] of this.labelEls) if (cc !== 'home' && !top.includes(cc)) el.style.display = 'none'
+    for (const [cc, el] of this.labelEls)
+      if (cc !== 'home' && !top.includes(cc)) el.style.display = 'none'
     for (const cc of top) {
       const s = countries.get(cc)
       if (!s) continue
@@ -455,7 +589,10 @@ export class GlobeScene {
     const p = new THREE.Vector3()
     const place = (el: HTMLElement, lat: number, lon: number, dy = '-135%') => {
       const u = toXYZ(lat, lon, 1)
-      if (u[0] * cam.x + u[1] * cam.y + u[2] * cam.z <= front) { el.style.display = 'none'; return }
+      if (u[0] * cam.x + u[1] * cam.y + u[2] * cam.z <= front) {
+        el.style.display = 'none'
+        return
+      }
       p.set(u[0] * 1.03, u[1] * 1.03, u[2] * 1.03).project(this.camera)
       el.style.display = ''
       el.style.transform = `translate(${((p.x + 1) / 2) * w}px, ${((1 - p.y) / 2) * h}px) translate(-50%, ${dy})`
@@ -495,7 +632,10 @@ export class GlobeScene {
       const dx = ((p.x + 1) / 2) * w - px
       const dy = ((1 - p.y) / 2) * h - py
       const d = dx * dx + dy * dy
-      if (d < bd) { bd = d; best = c.cc }
+      if (d < bd) {
+        bd = d
+        best = c.cc
+      }
     }
     return best
   }
@@ -509,9 +649,16 @@ export class GlobeScene {
     const r = this.canvas.getBoundingClientRect()
     return { x: e.clientX - r.left, y: e.clientY - r.top }
   }
-  private onDown = (e: PointerEvent): void => { this.down = this.local(e); this.canvas.style.cursor = 'grabbing' }
-  private onMove = (e: PointerEvent): void => { this.pointer = this.local(e) }
-  private onLeave = (): void => { this.pointer = null }
+  private onDown = (e: PointerEvent): void => {
+    this.down = this.local(e)
+    this.canvas.style.cursor = 'grabbing'
+  }
+  private onMove = (e: PointerEvent): void => {
+    this.pointer = this.local(e)
+  }
+  private onLeave = (): void => {
+    this.pointer = null
+  }
   private onUp = (e: PointerEvent): void => {
     const d = this.down
     this.down = null

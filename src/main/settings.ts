@@ -28,21 +28,24 @@ export class SettingsError extends Error {}
 /** 0.0.0.0 y link-local (169.254.0.0/16, p. ej. metadatos cloud): nunca son un Pi-hole. */
 function isBlockedHost(hostname: string): boolean {
   const h = hostname.replace(/^\[|\]$/g, '').toLowerCase()
-  return h === '0.0.0.0' || h === '::' || /^169\.254\./.test(h) || /^fe[89ab][0-9a-f]:/.test(h)
+  return h === '0.0.0.0' || h === '::' || h.startsWith('169.254.') || /^fe[89ab][0-9a-f]:/.test(h)
 }
 
 /** Solo http/https, sin credenciales embebidas; se normaliza a `origin` (esquema + host + puerto). */
 export function validatePiholeUrl(value: unknown): string {
-  if (typeof value !== 'string' || value.length > 2048) throw new SettingsError('URL de Pi-hole no válida')
+  if (typeof value !== 'string' || value.length > 2048)
+    throw new SettingsError('URL de Pi-hole no válida')
   let url: URL
   try {
     url = new URL(value.trim())
   } catch {
     throw new SettingsError('URL de Pi-hole no válida')
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new SettingsError('La URL debe ser http o https')
+  if (url.protocol !== 'http:' && url.protocol !== 'https:')
+    throw new SettingsError('La URL debe ser http o https')
   if (isBlockedHost(url.hostname)) throw new SettingsError('Host no permitido')
-  if (url.username || url.password) throw new SettingsError('La URL no puede llevar usuario ni contraseña')
+  if (url.username || url.password)
+    throw new SettingsError('La URL no puede llevar usuario ni contraseña')
   if (!url.hostname) throw new SettingsError('La URL no tiene host')
   return url.origin
 }
@@ -97,13 +100,17 @@ function validateFingerprint(value: unknown): string | null {
 
 /** Valida un perfil completo (p. ej. leído del disco). `tlsFingerprint` ausente = null. */
 export function validateProfile(value: unknown): PiholeProfile {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new SettingsError('Perfil no válido')
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    throw new SettingsError('Perfil no válido')
   const p = value as Record<string, unknown>
   return {
     id: validateProfileId(p['id']),
     name: validateName(p['name']),
     // url vacía solo en el perfil de fábrica ('default') aún sin configurar; cualquier otra debe ser válida
-    url: p['id'] === DEFAULT_PROFILE_ID && isUnconfiguredUrl(p['url']) ? '' : validatePiholeUrl(p['url']),
+    url:
+      p['id'] === DEFAULT_PROFILE_ID && isUnconfiguredUrl(p['url'])
+        ? ''
+        : validatePiholeUrl(p['url']),
     apiVersion: validateApiVersion(p['apiVersion']),
     tlsFingerprint: validateFingerprint(p['tlsFingerprint']),
   }
@@ -128,17 +135,20 @@ function defaultSettings(): AppSettings {
  * sus propias operaciones (`saveProfile`, `removeProfile`, `selectProfile`, `setTlsFingerprint`).
  */
 export function applySettingsPatch(current: AppSettings, patch: unknown): AppSettings {
-  if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) throw new SettingsError('Ajustes no válidos')
+  if (typeof patch !== 'object' || patch === null || Array.isArray(patch))
+    throw new SettingsError('Ajustes no válidos')
   const p = patch as Record<string, unknown>
   const next = cloneSettings(current)
 
   if (p['geoEnabled'] !== undefined) {
-    if (typeof p['geoEnabled'] !== 'boolean') throw new SettingsError('geoEnabled debe ser booleano')
+    if (typeof p['geoEnabled'] !== 'boolean')
+      throw new SettingsError('geoEnabled debe ser booleano')
     next.geoEnabled = p['geoEnabled']
   }
   if (p['pollMs'] !== undefined) {
     const v = p['pollMs']
-    if (!isFiniteNumber(v) || v < 500 || v > 60_000) throw new SettingsError('pollMs debe estar entre 500 y 60000')
+    if (!isFiniteNumber(v) || v < 500 || v > 60_000)
+      throw new SettingsError('pollMs debe estar entre 500 y 60000')
     next.pollMs = Math.round(v)
   }
   if (p['lang'] !== undefined) {
@@ -149,9 +159,12 @@ export function applySettingsPatch(current: AppSettings, patch: unknown): AppSet
     const h = p['home']
     if (typeof h !== 'object' || h === null) throw new SettingsError('home no válido')
     const { lat, lon, label } = h as Record<string, unknown>
-    if (!isFiniteNumber(lat) || lat < -90 || lat > 90) throw new SettingsError('Latitud fuera de rango')
-    if (!isFiniteNumber(lon) || lon < -180 || lon > 180) throw new SettingsError('Longitud fuera de rango')
-    if (typeof label !== 'string' || label.length > 40) throw new SettingsError('Etiqueta no válida')
+    if (!isFiniteNumber(lat) || lat < -90 || lat > 90)
+      throw new SettingsError('Latitud fuera de rango')
+    if (!isFiniteNumber(lon) || lon < -180 || lon > 180)
+      throw new SettingsError('Longitud fuera de rango')
+    if (typeof label !== 'string' || label.length > 40)
+      throw new SettingsError('Etiqueta no válida')
     next.home = { lat, lon, label }
   }
   return next
@@ -252,7 +265,10 @@ export function createSettingsStore(opts: {
         // Fichero corrupto o editado a mano: se vuelve a los valores por defecto.
       }
     }
-    const obj: Record<string, unknown> = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
+    const obj: Record<string, unknown> =
+      typeof raw === 'object' && raw !== null && !Array.isArray(raw)
+        ? (raw as Record<string, unknown>)
+        : {}
 
     // Sin casa guardada, se deduce del sistema; una casa ya guardada (valida) la pisa en el parche de abajo.
     let next = defaultSettings()
@@ -267,17 +283,29 @@ export function createSettingsStore(opts: {
     if (obj['profiles'] === undefined && typeof legacyUrl === 'string') {
       // Migración desde la versión de un solo Pi-hole.
       let url = DEFAULT_SETTINGS.profiles[0]!.url
-      try { url = validatePiholeUrl(legacyUrl) } catch { /* URL inválida: se usa la de por defecto */ }
-      next.profiles = [{ id: DEFAULT_PROFILE_ID, name: 'Pi-hole', url, apiVersion: 'auto', tlsFingerprint: null }]
+      try {
+        url = validatePiholeUrl(legacyUrl)
+      } catch {
+        /* URL inválida: se usa la de por defecto */
+      }
+      next.profiles = [
+        { id: DEFAULT_PROFILE_ID, name: 'Pi-hole', url, apiVersion: 'auto', tlsFingerprint: null },
+      ]
       next.activeProfileId = DEFAULT_PROFILE_ID
       migrateLegacyPassword()
-      try { writeAtomic(settingsPath, JSON.stringify(next, null, 2)) } catch { /* se repite al guardar */ }
+      try {
+        writeAtomic(settingsPath, JSON.stringify(next, null, 2))
+      } catch {
+        /* se repite al guardar */
+      }
       return next
     }
 
     next.profiles = sanitizeProfiles(obj['profiles'])
     const wanted = obj['activeProfileId']
-    next.activeProfileId = next.profiles.some((p) => p.id === wanted) ? (wanted as string) : next.profiles[0]!.id
+    next.activeProfileId = next.profiles.some((p) => p.id === wanted)
+      ? (wanted as string)
+      : next.profiles[0]!.id
     // Un settings.json corrupto ya no tiene piholeUrl, pero la contraseña antigua sigue siendo del perfil por defecto.
     if (next.profiles.some((p) => p.id === DEFAULT_PROFILE_ID)) migrateLegacyPassword()
     return next
@@ -314,15 +342,20 @@ export function createSettingsStore(opts: {
       return snapshot()
     },
     saveProfile(input) {
-      if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new SettingsError('Perfil no válido')
+      if (typeof input !== 'object' || input === null || Array.isArray(input))
+        throw new SettingsError('Perfil no válido')
       const i = input as ProfileInput
       const name = validateName(i.name)
       const apiVersion = validateApiVersion(i.apiVersion ?? 'auto')
       // Un perfil nuevo siempre lleva URL válida; uno existente aún sin configurar puede seguir sin ella (p. ej. renombrarlo).
       const existing = i.id === undefined ? undefined : current.profiles.find((p) => p.id === i.id)
-      const url = existing && isUnconfiguredUrl(existing.url) && isUnconfiguredUrl(i.url) ? '' : validatePiholeUrl(i.url)
+      const url =
+        existing && isUnconfiguredUrl(existing.url) && isUnconfiguredUrl(i.url)
+          ? ''
+          : validatePiholeUrl(i.url)
       if (i.id === undefined) {
-        if (current.profiles.length >= MAX_PROFILES) throw new SettingsError(`Máximo ${MAX_PROFILES} perfiles`)
+        if (current.profiles.length >= MAX_PROFILES)
+          throw new SettingsError(`Máximo ${MAX_PROFILES} perfiles`)
         current.profiles.push({ id: newId(), name, url, apiVersion, tlsFingerprint: null })
       } else {
         const old = requireProfile(i.id)
@@ -330,15 +363,23 @@ export function createSettingsStore(opts: {
         // Huella y contraseña valen para un servidor concreto: si cambia la URL, la contraseña no se reenvía al nuevo
         // destino (hay que volver a introducirla) y la huella deja de valer.
         // (con la URL antigua vacía la contraseña aún no estaba ligada a ningún servidor: se conserva)
-        if (url !== old.url && !isUnconfiguredUrl(old.url)) rmSync(passwordPath(old.id), { force: true })
-        current.profiles[idx] = { id: old.id, name, url, apiVersion, tlsFingerprint: url === old.url ? old.tlsFingerprint : null }
+        if (url !== old.url && !isUnconfiguredUrl(old.url))
+          rmSync(passwordPath(old.id), { force: true })
+        current.profiles[idx] = {
+          id: old.id,
+          name,
+          url,
+          apiVersion,
+          tlsFingerprint: url === old.url ? old.tlsFingerprint : null,
+        }
       }
       persist()
       return snapshot()
     },
     removeProfile(id) {
       const target = requireProfile(id)
-      if (current.profiles.length <= 1) throw new SettingsError('No se puede borrar el último perfil')
+      if (current.profiles.length <= 1)
+        throw new SettingsError('No se puede borrar el último perfil')
       current.profiles = current.profiles.filter((p) => p !== target)
       if (current.activeProfileId === target.id) current.activeProfileId = current.profiles[0]!.id
       persist()
@@ -359,10 +400,15 @@ export function createSettingsStore(opts: {
     },
     setPassword(password, profileId) {
       const pw = validatePassword(password)
-      const profile = profileId === undefined ? requireProfile(current.activeProfileId) : requireProfile(profileId)
+      const profile =
+        profileId === undefined
+          ? requireProfile(current.activeProfileId)
+          : requireProfile(profileId)
       if (!opts.cipher.isEncryptionAvailable()) {
         // Sin cifrado del sistema no se guarda nada en disco.
-        throw new SettingsError('El cifrado del sistema no está disponible: no se puede guardar la contraseña')
+        throw new SettingsError(
+          'El cifrado del sistema no está disponible: no se puede guardar la contraseña',
+        )
       }
       writeAtomic(passwordPath(profile.id), opts.cipher.encryptString(pw))
     },

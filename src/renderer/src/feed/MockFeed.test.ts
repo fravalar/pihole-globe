@@ -5,7 +5,8 @@ import { MockFeed } from './MockFeed'
 /** PRNG determinista (mulberry32). */
 function seeded(seed: number) {
   return () => {
-    seed |= 0; seed = (seed + 0x6d2b79f5) | 0
+    seed |= 0
+    seed = (seed + 0x6d2b79f5) | 0
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
@@ -13,8 +14,12 @@ function seeded(seed: number) {
 }
 
 describe('MockFeed', () => {
-  beforeEach(() => { vi.useFakeTimers() })
-  afterEach(() => { vi.useRealTimers() })
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
   it('genera tráfico variado en 5 minutos simulados', async () => {
     const feed = new MockFeed(seeded(7), () => Date.now())
@@ -47,7 +52,9 @@ describe('MockFeed', () => {
     stop()
     const mal = evs.filter((e) => e.category === 'malware' && e.sev >= 3)
     expect(mal.length).toBeGreaterThan(8)
-    expect(mal.filter((e) => e.query.outcome === 'blocked').length / mal.length).toBeGreaterThan(0.9)
+    expect(mal.filter((e) => e.query.outcome === 'blocked').length / mal.length).toBeGreaterThan(
+      0.9,
+    )
   })
 
   it('las listas top y clients reflejan lo emitido', async () => {
@@ -70,7 +77,16 @@ describe('MockFeed', () => {
     stop()
     const cl = await feed.clients(100)
     expect(cl.length).toBeGreaterThanOrEqual(12)
-    expect(cl.every((c) => c.mac && Array.isArray(c.ips) && c.ips.includes(c.ip) && c.iface && c.firstSeen! < c.lastQuery!)).toBe(true)
+    expect(
+      cl.every(
+        (c) =>
+          c.mac &&
+          Array.isArray(c.ips) &&
+          c.ips.includes(c.ip) &&
+          c.iface &&
+          c.firstSeen! < c.lastQuery!,
+      ),
+    ).toBe(true)
     // dos IPs de un mismo dispositivo comparten MAC y lista de IPs
     const v6 = cl.find((c) => c.ip.includes(':'))!
     const v4 = cl.find((c) => c.mac === v6.mac && c.ip !== v6.ip)!

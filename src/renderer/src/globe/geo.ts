@@ -11,10 +11,16 @@ export function toXYZ(lat: number, lon: number, r = 1): V3 {
 }
 
 /** Elevación del arco sobre la superficie: más alta cuanto más largo el recorrido, nula en los extremos. */
-export const lift = (omega: number, t: number): number => 0.006 + (0.03 + 0.2 * (omega / Math.PI)) * Math.sin(Math.PI * t)
+export const lift = (omega: number, t: number): number =>
+  0.006 + (0.03 + 0.2 * (omega / Math.PI)) * Math.sin(Math.PI * t)
 
 /** Rellena `out` con (seg+1) puntos xyz del arco geodésico elevado entre dos coordenadas. */
-export function fillArcPath(from: { lat: number; lon: number }, to: { lat: number; lon: number }, seg: number, out: Float32Array): void {
+export function fillArcPath(
+  from: { lat: number; lon: number },
+  to: { lat: number; lon: number },
+  seg: number,
+  out: Float32Array,
+): void {
   const A = toXYZ(from.lat, from.lon, 1)
   const B = toXYZ(to.lat, to.lon, 1)
   const omega = Math.acos(Math.max(-1, Math.min(1, A[0] * B[0] + A[1] * B[1] + A[2] * B[2])))

@@ -6,14 +6,27 @@ import type { CertInfo, ConnectionState, PiholeApiVersion, Summary } from '../sh
 import type { PiholeApi, PiholeApiOptions } from './pihole/api'
 import { PiholeError } from './pihole/client'
 import { PiholeService, type PiholeServiceDeps } from './service'
-import { createSettingsStore, SettingsError, type SecretCipher, type SettingsStore } from './settings'
+import {
+  createSettingsStore,
+  SettingsError,
+  type SecretCipher,
+  type SettingsStore,
+} from './settings'
 
 const cipher: SecretCipher = {
   isEncryptionAvailable: () => true,
   encryptString: (s) => Buffer.from(Buffer.from(s, 'utf8').reverse()),
   decryptString: (b) => Buffer.from(b).reverse().toString('utf8'),
 }
-const SUMMARY: Summary = { total: 1, blocked: 0, percentBlocked: 0, uniqueDomains: 1, activeClients: 1, cached: 0, qps: 0 }
+const SUMMARY: Summary = {
+  total: 1,
+  blocked: 0,
+  percentBlocked: 0,
+  uniqueDomains: 1,
+  activeClients: 1,
+  cached: 0,
+  qps: 0,
+}
 const FP = 'cd'.repeat(32)
 const CERT: CertInfo = { fingerprint: FP, subject: 'pi.hole', validTo: '2030-01-01T00:00:00.000Z' }
 
@@ -32,7 +45,8 @@ let pingImpl: (api: FakeApi) => Promise<void>
 function makeService(over: Partial<PiholeServiceDeps> = {}) {
   const createApi = vi.fn((version: PiholeApiVersion, opts: PiholeApiOptions): PiholeApi => {
     const api: FakeApi = {
-      kind: version, opts,
+      kind: version,
+      opts,
       ping: vi.fn(() => pingImpl(api)),
       recentQueries: vi.fn(async () => []),
       queriesAfter: vi.fn(async () => []),
@@ -49,7 +63,10 @@ function makeService(over: Partial<PiholeServiceDeps> = {}) {
     settings,
     sendState: (s) => states.push(s),
     sendEvent: () => {},
-    createGeo: () => ({ lookup: async () => ({ cc: null, lat: null, lon: null, approx: false }), dispose: () => {} }),
+    createGeo: () => ({
+      lookup: async () => ({ cc: null, lat: null, lon: null, approx: false }),
+      dispose: () => {},
+    }),
     createApi,
     // Sin red real: 'auto' se resuelve a v6 salvo que el test pase otra cosa.
     detectVersion: async () => 'v6',
@@ -67,11 +84,14 @@ beforeEach(() => {
   states = []
   pingImpl = async () => {}
 })
-afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true })
+})
 
 describe('cliente del perfil activo', () => {
   it('construye el cliente con la URL y la contraseña del perfil activo (no de otro)', async () => {
-    const b = settings.saveProfile({ name: 'B', url: 'http://10.0.0.9:8080', apiVersion: 'v6' }).profiles[1]!.id
+    const b = settings.saveProfile({ name: 'B', url: 'http://10.0.0.9:8080', apiVersion: 'v6' })
+      .profiles[1]!.id
     settings.setPassword('clave-a', 'default')
     settings.setPassword('clave-b', b)
     const { service, createApi } = makeService()
@@ -95,12 +115,22 @@ describe('cliente del perfil activo', () => {
   it('apiVersion fija: no detecta; por defecto sin detectVersion usa v6', async () => {
     const detectVersion = vi.fn(async () => 'v5' as const)
     const { service, createApi } = makeService({ detectVersion })
-    settings.saveProfile({ id: 'default', name: 'P', url: 'http://192.168.1.33:8082', apiVersion: 'v6' })
+    settings.saveProfile({
+      id: 'default',
+      name: 'P',
+      url: 'http://192.168.1.33:8082',
+      apiVersion: 'v6',
+    })
     await service.summary()
     expect(detectVersion).not.toHaveBeenCalled()
     expect(createApi.mock.calls[0]![0]).toBe('v6')
     const plain = makeService()
-    settings.saveProfile({ id: 'default', name: 'P', url: 'http://192.168.1.33:8082', apiVersion: 'auto' })
+    settings.saveProfile({
+      id: 'default',
+      name: 'P',
+      url: 'http://192.168.1.33:8082',
+      apiVersion: 'auto',
+    })
     await plain.service.summary()
     expect(plain.createApi.mock.calls[0]![0]).toBe('v6')
   })
@@ -127,7 +157,8 @@ describe('cliente del perfil activo', () => {
   })
 
   it('cambiar de perfil cierra la sesión del anterior y construye otro cliente', async () => {
-    const b = settings.saveProfile({ name: 'B', url: 'http://10.0.0.9', apiVersion: 'v6' }).profiles[1]!.id
+    const b = settings.saveProfile({ name: 'B', url: 'http://10.0.0.9', apiVersion: 'v6' })
+      .profiles[1]!.id
     const { service, createApi } = makeService()
     await service.summary()
     const first = apis[0]!
@@ -149,13 +180,26 @@ describe('cliente del perfil activo', () => {
   it('editar la URL, la versión o la contraseña del perfil activo resetea; el nombre no', async () => {
     const { service, createApi } = makeService()
     await service.summary()
-    await service.saveProfile({ id: 'default', name: 'Renombrado', url: 'http://192.168.1.33:8082' })
+    await service.saveProfile({
+      id: 'default',
+      name: 'Renombrado',
+      url: 'http://192.168.1.33:8082',
+    })
     await service.summary()
     expect(createApi).toHaveBeenCalledTimes(1)
-    await service.saveProfile({ id: 'default', name: 'Renombrado', url: 'http://192.168.1.99:8082' })
+    await service.saveProfile({
+      id: 'default',
+      name: 'Renombrado',
+      url: 'http://192.168.1.99:8082',
+    })
     await service.summary()
     expect(createApi).toHaveBeenCalledTimes(2)
-    await service.saveProfile({ id: 'default', name: 'Renombrado', url: 'http://192.168.1.99:8082', apiVersion: 'v6' })
+    await service.saveProfile({
+      id: 'default',
+      name: 'Renombrado',
+      url: 'http://192.168.1.99:8082',
+      apiVersion: 'v6',
+    })
     await service.summary()
     expect(createApi).toHaveBeenCalledTimes(3)
     await service.setPassword('nueva')
@@ -188,11 +232,17 @@ describe('cliente del perfil activo', () => {
 
   it('un reset durante la construcción descarta el cliente de la configuración vieja', async () => {
     let release: (v: 'v5' | 'v6') => void = () => {}
-    const detectVersion = vi.fn(() => new Promise<'v5' | 'v6'>((r) => { release = r }))
+    const detectVersion = vi.fn(
+      () =>
+        new Promise<'v5' | 'v6'>((r) => {
+          release = r
+        }),
+    )
     const { service, createApi } = makeService({ detectVersion })
     const pending = service.summary()
     await Promise.resolve()
-    const b = settings.saveProfile({ name: 'B', url: 'http://10.0.0.9', apiVersion: 'v6' }).profiles[1]!.id
+    const b = settings.saveProfile({ name: 'B', url: 'http://10.0.0.9', apiVersion: 'v6' })
+      .profiles[1]!.id
     await service.selectProfile(b)
     release('v6')
     await pending
@@ -219,49 +269,70 @@ describe('testProfile', () => {
 
   it('auth-failed conserva la versión; unreachable no', async () => {
     const { service } = makeService({ detectVersion: async () => 'v6' })
-    pingImpl = async () => { throw new PiholeError('auth-failed', 'x') }
+    pingImpl = async () => {
+      throw new PiholeError('auth-failed', 'x')
+    }
     expect(await service.testProfile()).toEqual({ state: 'auth-failed', version: 'v6', cert: null })
-    pingImpl = async () => { throw new PiholeError('unreachable', 'x') }
+    pingImpl = async () => {
+      throw new PiholeError('unreachable', 'x')
+    }
     expect(await service.testProfile()).toEqual({ state: 'unreachable', version: null, cert: null })
   })
 
   it('un error que no es de Pi-hole es "error"', async () => {
     const { service } = makeService()
-    pingImpl = async () => { throw new Error('boom') }
+    pingImpl = async () => {
+      throw new Error('boom')
+    }
     expect((await service.testProfile()).state).toBe('error')
   })
 
   it('error al detectar la versión: estado del error, sin versión', async () => {
-    const { service } = makeService({ detectVersion: async () => { throw new PiholeError('unreachable', 'sin red') } })
+    const { service } = makeService({
+      detectVersion: async () => {
+        throw new PiholeError('unreachable', 'sin red')
+      },
+    })
     expect(await service.testProfile()).toEqual({ state: 'unreachable', version: null, cert: null })
   })
 
   it('cert-untrusted: rellena el certificado con fetchCertInfo', async () => {
     const fetchCertInfo = vi.fn(async () => CERT)
     const { service } = makeService({ fetchCertInfo })
-    pingImpl = async () => { throw new PiholeError('cert-untrusted', 'x') }
+    pingImpl = async () => {
+      throw new PiholeError('cert-untrusted', 'x')
+    }
     const r = await service.testProfile()
     expect(r).toEqual({ state: 'cert-untrusted', version: null, cert: CERT })
     expect(fetchCertInfo).toHaveBeenCalledWith('http://192.168.1.33:8082')
   })
 
   it('cert-untrusted sin fetchCertInfo, o si este falla: cert null', async () => {
-    pingImpl = async () => { throw new PiholeError('cert-untrusted', 'x') }
+    pingImpl = async () => {
+      throw new PiholeError('cert-untrusted', 'x')
+    }
     expect((await makeService().service.testProfile()).cert).toBeNull()
-    const failing = makeService({ fetchCertInfo: async () => { throw new Error('x') } })
+    const failing = makeService({
+      fetchCertInfo: async () => {
+        throw new Error('x')
+      },
+    })
     expect((await failing.service.testProfile()).cert).toBeNull()
   })
 
   it('fetchCertInfo no se llama con otros errores', async () => {
     const fetchCertInfo = vi.fn(async () => CERT)
     const { service } = makeService({ fetchCertInfo })
-    pingImpl = async () => { throw new PiholeError('unreachable', 'x') }
+    pingImpl = async () => {
+      throw new PiholeError('unreachable', 'x')
+    }
     await service.testProfile()
     expect(fetchCertInfo).not.toHaveBeenCalled()
   })
 
   it('un perfil no activo usa un cliente temporal, cierra su sesión y no toca el estado global', async () => {
-    const b = settings.saveProfile({ name: 'B', url: 'http://10.0.0.9', apiVersion: 'v6' }).profiles[1]!.id
+    const b = settings.saveProfile({ name: 'B', url: 'http://10.0.0.9', apiVersion: 'v6' })
+      .profiles[1]!.id
     settings.setPassword('clave-b', b)
     const { service } = makeService()
     const r = await service.testProfile(b)
@@ -276,7 +347,9 @@ describe('testProfile', () => {
   it('rechaza ids inválidos o inexistentes', async () => {
     const { service } = makeService()
     await expect(service.testProfile('../x')).rejects.toThrow(SettingsError)
-    await expect(service.testProfile('11111111-1111-4111-8111-111111111111')).rejects.toThrow(SettingsError)
+    await expect(service.testProfile('11111111-1111-4111-8111-111111111111')).rejects.toThrow(
+      SettingsError,
+    )
   })
 
   it('con el feed en marcha no pisa el estado', async () => {
@@ -287,7 +360,9 @@ describe('testProfile', () => {
       await service.testProfile()
       expect(states.filter((s) => s === 'ok').length).toBeLessThanOrEqual(1)
       service.stopFeed()
-    } finally { vi.useRealTimers() }
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
@@ -307,7 +382,12 @@ describe('trustCert', () => {
   it('rechaza si la URL del perfil cambia mientras se lee el certificado', async () => {
     const { service } = makeService({
       fetchCertInfo: async () => {
-        settings.saveProfile({ id: 'default', name: 'P', url: 'https://otro.example', apiVersion: 'auto' })
+        settings.saveProfile({
+          id: 'default',
+          name: 'P',
+          url: 'https://otro.example',
+          apiVersion: 'auto',
+        })
         return CERT
       },
     })
@@ -323,11 +403,15 @@ describe('trustCert', () => {
 
   it('rechaza sin fetchCertInfo, si no hay certificado o con datos mal formados', async () => {
     await expect(makeService().service.trustCert('default', FP)).rejects.toThrow(SettingsError)
-    await expect(makeService({ fetchCertInfo: async () => null }).service.trustCert('default', FP)).rejects.toThrow(SettingsError)
+    await expect(
+      makeService({ fetchCertInfo: async () => null }).service.trustCert('default', FP),
+    ).rejects.toThrow(SettingsError)
     const { service } = makeService({ fetchCertInfo: async () => CERT })
     await expect(service.trustCert('default', 'abc')).rejects.toThrow(SettingsError)
     await expect(service.trustCert('../x', FP)).rejects.toThrow(SettingsError)
-    await expect(service.trustCert('11111111-1111-4111-8111-111111111111', FP)).rejects.toThrow(SettingsError)
+    await expect(service.trustCert('11111111-1111-4111-8111-111111111111', FP)).rejects.toThrow(
+      SettingsError,
+    )
     expect(settings.get().profiles[0]!.tlsFingerprint).toBeNull()
   })
 })
@@ -341,7 +425,11 @@ describe('descubrimiento', () => {
 
   it('cancelDiscover aborta la señal y la búsqueda cancelada devuelve []', async () => {
     let signal!: AbortSignal
-    const discover = (s: AbortSignal) => new Promise<never>((_, rej) => { signal = s; s.addEventListener('abort', () => rej(new Error('abortado'))) })
+    const discover = (s: AbortSignal) =>
+      new Promise<never>((_, rej) => {
+        signal = s
+        s.addEventListener('abort', () => rej(new Error('abortado')))
+      })
     const { service } = makeService({ discover })
     const p = service.discover()
     await Promise.resolve()
@@ -352,7 +440,11 @@ describe('descubrimiento', () => {
 
   it('una búsqueda nueva cancela la anterior', async () => {
     const signals: AbortSignal[] = []
-    const discover = (s: AbortSignal) => new Promise<never[]>((res) => { signals.push(s); s.addEventListener('abort', () => res([])) })
+    const discover = (s: AbortSignal) =>
+      new Promise<never[]>((res) => {
+        signals.push(s)
+        s.addEventListener('abort', () => res([]))
+      })
     const { service } = makeService({ discover })
     const a = service.discover()
     await Promise.resolve()
@@ -365,7 +457,11 @@ describe('descubrimiento', () => {
   })
 
   it('los errores reales (no cancelaciones) se propagan', async () => {
-    const { service } = makeService({ discover: async () => { throw new Error('red caída') } })
+    const { service } = makeService({
+      discover: async () => {
+        throw new Error('red caída')
+      },
+    })
     await expect(service.discover()).rejects.toThrow('red caída')
   })
 })
@@ -373,8 +469,13 @@ describe('descubrimiento', () => {
 describe('createApi por defecto', () => {
   it('una versión v5 crea el cliente v5 (no el v6)', async () => {
     const service = new PiholeService({
-      settings, sendState: (s) => states.push(s), sendEvent: () => {},
-      createGeo: () => ({ lookup: async () => ({ cc: null, lat: null, lon: null, approx: false }), dispose: () => {} }),
+      settings,
+      sendState: (s) => states.push(s),
+      sendEvent: () => {},
+      createGeo: () => ({
+        lookup: async () => ({ cc: null, lat: null, lon: null, approx: false }),
+        dispose: () => {},
+      }),
       detectVersion: async () => 'v5',
     })
     settings.saveProfile({ id: 'default', name: 'P', url: 'http://127.0.0.1:9', apiVersion: 'v5' })
@@ -386,7 +487,10 @@ describe('createApi por defecto', () => {
 describe('primer arranque (perfil sin URL)', () => {
   const blank = () => {
     const d = mkdtempSync(join(tmpdir(), 'phg-svc0-'))
-    return { d, store: createSettingsStore({ dir: d, cipher, home: () => ({ lat: 0, lon: 0, label: '—' }) }) }
+    return {
+      d,
+      store: createSettingsStore({ dir: d, cipher, home: () => ({ lat: 0, lon: 0, label: '—' }) }),
+    }
   }
 
   it('startFeed no intenta conectar: estado idle y ningún cliente creado', async () => {
@@ -419,7 +523,12 @@ describe('primer arranque (perfil sin URL)', () => {
     const { service, createApi } = makeService()
     service.startFeed()
     expect(createApi).not.toHaveBeenCalled()
-    await service.saveProfile({ id: 'default', name: 'Pi-hole', url: 'http://pihole.lan', apiVersion: 'v6' })
+    await service.saveProfile({
+      id: 'default',
+      name: 'Pi-hole',
+      url: 'http://pihole.lan',
+      apiVersion: 'v6',
+    })
     await vi.waitFor(() => expect(createApi).toHaveBeenCalled())
     await service.dispose()
     rmSync(d, { recursive: true, force: true })
