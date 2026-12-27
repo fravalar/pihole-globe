@@ -42,7 +42,7 @@ Versión en inglés: [CHANGELOG.md](CHANGELOG.md).
 
 #### Primer arranque y ajustes
 
-- Pantalla de conexión cuando no hay Pi-hole configurado.
+- Pantalla de conexión cuando no hay Pi-hole configurado, con selector de idioma.
 - Destino de los arcos (casa) deducido de la zona horaria y el idioma del sistema, editable en ajustes.
 - Ajustes de idioma (español e inglés), geolocalización y destino.
 

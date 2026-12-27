@@ -54,7 +54,7 @@ Each release includes `SHA256SUMS.txt`. Compare the checksum of your installer w
 
 ## First run
 
-Without a configured Pi-hole the app shows no data. It shows the "Connect your Pi-hole" screen until you point it to one.
+Without a configured Pi-hole the app shows no data. It shows the "Connect your Pi-hole" screen until you point it to one. That screen has a language selector (Español or English; Spanish by default), applied and saved instantly.
 
 1. **Find a Pi-hole on my network:** scans the local network only when you click it. Each result shows its URL, its version (v5 or v6) and whether its HTTPS is trusted. **Use this one** creates the profile; if the Pi-hole asks for a password, Settings opens so you can enter it.
 2. **Set it up by hand:** in Settings → Pi-holes, enter the URL (for example `http://pi.hole` or `http://192.168.1.10:8080`) and the API password of your Pi-hole. Click **Test connection**, then **Save**.

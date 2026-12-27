@@ -54,7 +54,7 @@ Cada release incluye `SHA256SUMS.txt`. Compara la suma del instalador con la pub
 
 ## Primer arranque
 
-Sin Pi-hole configurado, la app no muestra datos: muestra la pantalla «Connect your Pi-hole» hasta que indiques uno.
+Sin Pi-hole configurado, la app no muestra datos: muestra la pantalla «Conecta tu Pi-hole» hasta que indiques uno. Esa pantalla tiene un selector de idioma (Español o English; español por defecto), que se aplica y se guarda al instante.
 
 1. **Buscar Pi-hole en mi red:** escanea la red local solo cuando lo pulsas. Cada resultado muestra su URL, la versión (v5 o v6) y si el HTTPS es de confianza. **Usar este** crea el perfil; si el Pi-hole pide contraseña, se abre Ajustes para introducirla.
 2. **Configurarlo a mano:** en Ajustes → Pi-holes, escribe la URL (por ejemplo `http://pi.hole` o `http://192.168.1.10:8080`) y la contraseña de la API de tu Pi-hole. Pulsa **Probar conexión** y después **Guardar**.

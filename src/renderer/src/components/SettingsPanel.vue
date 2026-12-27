@@ -5,6 +5,7 @@ import { MAX_PROFILES } from '../../../shared/types'
 import type { ApiVersionSetting, DiscoveredPihole, TestResult } from '../../../shared/types'
 import { useFeedStore } from '../stores/feed'
 import Icon from './Icon.vue'
+import LangPicker from './LangPicker.vue'
 import { vTip } from './tip'
 
 /**
@@ -303,7 +304,6 @@ watch(result, async (r) => {
     root.value.scrollTo({ top: root.value.scrollHeight })
   else resultBox.value?.scrollIntoView({ block: 'nearest' })
 })
-const setLang = (lang: 'es' | 'en') => store.saveSettings({ lang })
 const toggleGeo = () => store.saveSettings({ geoEnabled: !store.settings.geoEnabled })
 
 // ------------------------------------------------------------------ presentación
@@ -665,21 +665,7 @@ const field =
         </button>
       </div>
 
-      <div>
-        <p id="set-lang-l" class="mb-1.5 text-xs">{{ t('settings.lang') }}</p>
-        <div class="flex gap-1.5" role="group" aria-labelledby="set-lang-l">
-          <button
-            v-for="l in ['es', 'en'] as const"
-            :key="l"
-            type="button"
-            class="chip h-8 uppercase"
-            :aria-pressed="store.settings.lang === l"
-            @click="setLang(l)"
-          >
-            {{ l }}
-          </button>
-        </div>
-      </div>
+      <LangPicker />
 
       <div class="flex flex-wrap items-center gap-2">
         <button type="submit" class="btn btn-primary" :disabled="!valid">

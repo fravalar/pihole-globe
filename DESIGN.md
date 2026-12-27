@@ -25,7 +25,7 @@ Componentes de clientes de red:
 - Barra de filtros activos (`GlobeStage`, abajo en el globo): resumen "N clientes · X consultas · Y% bloqueadas" (totales de Pi-hole si los hay; si no, estimación de la sesión, y lo dice el tooltip), un chip por cliente (hasta 4, luego "+N más"), chips de categoría y país, "Limpiar todo". Se aparta de los cajones abiertos.
 - `ClientDrawer`: cajón de cliente desde el borde izquierdo (el de consulta/país entra por la derecha, así conviven). Solo muestra lo que el Pi-hole sabe (MAC, fabricante, IPs, interfaz, primera vez visto, última consulta, consultas históricas): lo ausente se omite, nunca se rellena. Debajo, lo medido en la sesión: categorías, severidad, consultas/s, dominios, tipos de consulta, países y consultas recientes.
 - `ViewTag`: etiqueta "filtrado: N clientes" en LIVE y KPIs; en las cabeceras estrechas va compacta (icono y número). Con clientes elegidos, KPIs y paneles leen las vistas `view*` del store. La caché y el pico anómalo son globales y no se muestran por cliente.
-- `WelcomeSetup`: sin URL de Pi-hole (`store.needsSetup`) sustituye a los paneles: una frase, la leyenda del globo, "Buscar Pi-hole en mi red" (resultados que crean el perfil) y "Configurar a mano". Ningún texto asume Pi-hole, red ni país.
+- `WelcomeSetup`: sin URL de Pi-hole (`store.needsSetup`) sustituye a los paneles: una frase, la leyenda del globo, "Buscar Pi-hole en mi red" (resultados que crean el perfil) y "Configurar a mano". Ningún texto asume Pi-hole, red ni país. Arriba a la derecha, `LangPicker` (Español/English, el mismo de ajustes) aplica y guarda el idioma al instante.
 
 ## Estados
 
