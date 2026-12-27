@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type { DiscoveredPihole } from '../../../shared/types'
 import { useFeedStore } from '../stores/feed'
 import Icon from './Icon.vue'
+import LangPicker from './LangPicker.vue'
 
 /**
  * Primer arranque (o perfil sin dirección): en lugar de paneles vacíos, explica la app en una frase y ofrece
@@ -92,7 +93,10 @@ async function use(d: DiscoveredPihole) {
   <div class="grid h-full min-h-0 place-items-center overflow-y-auto p-6">
     <div class="flex w-full max-w-[34rem] flex-col gap-6">
       <div>
-        <p class="cap"><Icon name="globe" class="size-4" />Pi-hole Globe</p>
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <p class="cap"><Icon name="globe" class="size-4" />Pi-hole Globe</p>
+          <LangPicker />
+        </div>
         <h1 class="font-display mt-3 text-[length:var(--text-fig-lg)] leading-none">
           {{ t('welcome.title') }}
         </h1>

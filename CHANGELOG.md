@@ -42,7 +42,7 @@ Spanish version: [CHANGELOG.es.md](CHANGELOG.es.md).
 
 #### First run and settings
 
-- Connection screen when no Pi-hole is configured.
+- Connection screen when no Pi-hole is configured, with a language selector.
 - Arc destination (home) guessed from the system time zone and language, editable in settings.
 - Settings for language (Spanish and English), geolocation and arc destination.
 
