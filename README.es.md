@@ -1,6 +1,6 @@
 # Pi-hole Globe
 
-App de escritorio para Windows, macOS y Linux que convierte las consultas DNS de tu Pi-hole en un dashboard visual: un globo 3D donde cada consulta es un arco, bloqueada o permitida, más paneles de actividad. Pensada para dejarla encendida en un segundo monitor, de noche.
+App de escritorio para Windows y Linux (en macOS, se ejecuta desde el código) que convierte las consultas DNS de tu Pi-hole en un dashboard visual: un globo 3D donde cada consulta es un arco, bloqueada o permitida, más paneles de actividad. Pensada para dejarla encendida en un segundo monitor, de noche.
 
 Versión en inglés: [README.md](README.md). Cambios por versión: [CHANGELOG.es.md](CHANGELOG.es.md).
 
@@ -15,12 +15,10 @@ Descarga los instaladores desde [GitHub Releases](https://github.com/fravalar/pi
 | Sistema                | Fichero                                    | Notas                                    |
 | ---------------------- | ------------------------------------------ | ---------------------------------------- |
 | Windows (64 bits)      | `pihole-globe-0.1.0-win-x64.exe`           | Instalador NSIS                          |
-| macOS (Intel)          | `pihole-globe-0.1.0-mac-x64.dmg`           |                                          |
-| macOS (Apple Silicon)  | `pihole-globe-0.1.0-mac-arm64.dmg`         | Chip M1 o posterior                      |
 | Linux (x86_64)         | `pihole-globe-0.1.0-linux-x86_64.AppImage` | Ver aviso de sandbox más abajo           |
 | Linux (Debian, Ubuntu) | `pihole-globe-0.1.0-linux-amd64.deb`       | Recomendado, sobre todo en Ubuntu 24.04+ |
 
-Los instaladores no están firmados con un certificado de pago, así que el sistema avisa la primera vez.
+Los instaladores no están firmados con un certificado de pago, así que Windows avisa la primera vez que ejecutas el instalador.
 
 ### Windows
 
@@ -29,10 +27,7 @@ Los instaladores no están firmados con un certificado de pago, así que el sist
 
 ### macOS
 
-1. Abre el `.dmg` que corresponda a tu Mac (Intel o Apple Silicon; en el menú Apple, «Acerca de este Mac» indica el chip) y arrastra la app a Aplicaciones.
-2. Antes de abrirla, [comprueba la descarga](#comprobar-la-descarga). Al abrirla, Gatekeeper avisa de que no se ha podido verificar el desarrollador. Ve a **Ajustes del Sistema → Privacidad y seguridad**, busca el aviso de la app y pulsa **Abrir igualmente**.
-
-La app va firmada de forma ad hoc y no está notarizada. Esto solo afecta a la primera apertura.
+Todavía no hay instalador para macOS. Puedes ejecutar la app [desde el código](#desde-el-código).
 
 ### Linux
 
@@ -44,13 +39,12 @@ La app va firmada de forma ad hoc y no está notarizada. Esto solo afecta a la p
 Cada release incluye `SHA256SUMS.txt`. Compara la suma del instalador con la publicada:
 
 - Linux: `sha256sum -c --ignore-missing SHA256SUMS.txt`
-- macOS: `shasum -a 256 -c --ignore-missing SHA256SUMS.txt`
 - Windows (PowerShell): `Get-FileHash .\pihole-globe-0.1.0-win-x64.exe -Algorithm SHA256`
 
 ### Actualizar y desinstalar
 
 - **Actualizar:** no hay actualizador automático. Instala la versión nueva encima de la anterior. Tus ajustes y contraseñas se conservan, porque están en la carpeta de datos.
-- **Desinstalar:** en Windows, desde Configuración → Aplicaciones; en macOS, arrastra la app a la papelera; en Linux, con el gestor de paquetes o borrando el AppImage. Desinstalar en Windows conserva la carpeta de datos. Para borrar también los ajustes, elimina la carpeta de datos (ver más abajo).
+- **Desinstalar:** en Windows, desde Configuración → Aplicaciones; en Linux, con el gestor de paquetes o borrando el AppImage. Desinstalar en Windows conserva la carpeta de datos. Para borrar también los ajustes, elimina la carpeta de datos (ver más abajo).
 
 ## Primer arranque
 
@@ -114,7 +108,7 @@ Contiene `settings.json` y un fichero `pihole-password-<perfil>.bin` por cada co
 
 ## Problemas comunes
 
-- **Gatekeeper o SmartScreen bloquean la app:** es el aviso por falta de firma de pago, ver [Descarga e instalación](#descarga-e-instalación).
+- **SmartScreen bloquea la app:** es el aviso por falta de firma de pago, ver [Descarga e instalación](#descarga-e-instalación).
 - **macOS no encuentra el Pi-hole:** la primera búsqueda pide permiso para la red local. Si lo rechazaste, actívalo en **Ajustes del Sistema → Privacidad y seguridad → Red local**.
 - **Linux: la contraseña no se guarda:** la contraseña necesita un almacén de secretos, gnome-keyring (GNOME) o KWallet (KDE). Sin él, la app no guarda la contraseña y muestra un error. En algunos entornos, Electron puede usar un cifrado débil.
 - **AppImage no arranca o dice que el sandbox no está disponible (Ubuntu 24.04+):** es deliberado, la app no se ejecuta sin sandbox. Usa el `.deb`, ver [Linux](#linux).
