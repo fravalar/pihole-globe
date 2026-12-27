@@ -17,6 +17,7 @@ Descarga los instaladores desde [GitHub Releases](https://github.com/fravalar/pi
 | Windows (64 bits)      | `pihole-globe-0.1.0-win-x64.exe`           | Instalador NSIS                          |
 | Linux (x86_64)         | `pihole-globe-0.1.0-linux-x86_64.AppImage` | Ver aviso de sandbox más abajo           |
 | Linux (Debian, Ubuntu) | `pihole-globe-0.1.0-linux-amd64.deb`       | Recomendado, sobre todo en Ubuntu 24.04+ |
+| macOS                  | Próximamente                               | [Desde el código](#desde-el-código)      |
 
 Los instaladores no están firmados con un certificado de pago, así que Windows avisa la primera vez que ejecutas el instalador.
 
@@ -27,7 +28,7 @@ Los instaladores no están firmados con un certificado de pago, así que Windows
 
 ### macOS
 
-Todavía no hay instalador para macOS. Puedes ejecutar la app [desde el código](#desde-el-código).
+Instalador para macOS: próximamente. Mientras tanto, puedes ejecutar la app [desde el código](#desde-el-código).
 
 ### Linux
 

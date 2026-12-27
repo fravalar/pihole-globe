@@ -67,7 +67,7 @@ jobs:
           case "$state" in
             '')
               gh release create "$TAG" --draft --verify-tag --title "$TAG" \
-                --notes "The Windows installer is unsigned: SmartScreen will warn. Linux packages are built in CI but have not been tested in real use. A macOS installer is planned for a later version; until then, run the app from source."
+                --notes "The Windows installer is unsigned: SmartScreen will warn. Linux packages are built in CI but have not been tested in real use. macOS: coming soon. Until then, run the app from source."
               ;;
             true)
               # Unos checksums de un intento anterior ya no valen.

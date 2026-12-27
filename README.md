@@ -17,6 +17,7 @@ Download the installers from [GitHub Releases](https://github.com/fravalar/pihol
 | Windows (64-bit)       | `pihole-globe-0.1.0-win-x64.exe`           | NSIS installer                           |
 | Linux (x86_64)         | `pihole-globe-0.1.0-linux-x86_64.AppImage` | See the sandbox warning below            |
 | Linux (Debian, Ubuntu) | `pihole-globe-0.1.0-linux-amd64.deb`       | Recommended, especially on Ubuntu 24.04+ |
+| macOS                  | Coming soon                                | [From source](#from-source)              |
 
 The installers are not signed with a paid certificate, so Windows warns you the first time you run the installer.
 
@@ -27,7 +28,7 @@ The installers are not signed with a paid certificate, so Windows warns you the 
 
 ### macOS
 
-There is no macOS installer yet. You can run the app [from source](#from-source).
+macOS installer: coming soon. Until then, you can run the app [from source](#from-source).
 
 ### Linux
 
