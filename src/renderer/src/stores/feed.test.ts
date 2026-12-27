@@ -82,24 +82,26 @@ function makeBridge(
     },
     testProfile: over.test ?? (() => Promise.resolve(OK_RESULT)),
     setSettings: (p: object) => Promise.resolve({ ...DEFAULT_SETTINGS, ...p }),
-    setPassword: vi.fn(() => Promise.resolve()),
-    saveProfile: vi.fn((p: { id?: string; name?: string; url: string }) => {
+    setPassword: vi.fn<PreloadApi['setPassword']>(() => Promise.resolve()),
+    saveProfile: vi.fn<PreloadApi['saveProfile']>((p) => {
       const profiles = p.id
         ? DEFAULT_SETTINGS.profiles.map((q) => (q.id === p.id ? { ...q, ...p } : q))
         : [...DEFAULT_SETTINGS.profiles, PROFILE_B]
       return Promise.resolve({ ...DEFAULT_SETTINGS, profiles })
     }),
-    selectProfile: vi.fn((id: string) =>
+    selectProfile: vi.fn<PreloadApi['selectProfile']>((id) =>
       Promise.resolve({
         ...DEFAULT_SETTINGS,
         profiles: [...DEFAULT_SETTINGS.profiles, PROFILE_B],
         activeProfileId: id,
       }),
     ),
-    removeProfile: vi.fn(() => Promise.resolve({ ...DEFAULT_SETTINGS })),
-    trustCert: vi.fn(() => Promise.resolve({ ...DEFAULT_SETTINGS })),
-    discover: vi.fn(() => Promise.resolve([])),
-    cancelDiscover: vi.fn(() => Promise.resolve()),
+    removeProfile: vi.fn<PreloadApi['removeProfile']>(() =>
+      Promise.resolve({ ...DEFAULT_SETTINGS }),
+    ),
+    trustCert: vi.fn<PreloadApi['trustCert']>(() => Promise.resolve({ ...DEFAULT_SETTINGS })),
+    discover: vi.fn<PreloadApi['discover']>(() => Promise.resolve([])),
+    cancelDiscover: vi.fn<PreloadApi['cancelDiscover']>(() => Promise.resolve()),
   } as unknown as PreloadApi
   const bridge: Bridge = { api, source }
   return { api, bridge, push: (e: FeedEvent) => emit(e), conn: (s: ConnectionState) => connCb(s) }

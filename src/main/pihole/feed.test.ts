@@ -33,9 +33,12 @@ function setup(
   const events: FeedEvent[] = []
   const states: ConnectionState[] = []
   const client: FeedClient = {
-    recentQueries: vi.fn(async () => [pq(1, 'a.example'), pq(2, 'b.example')]),
-    queriesAfter: vi.fn(async () => []),
-    listNames: vi.fn(async () => new Map<number, string>()),
+    recentQueries: vi.fn<FeedClient['recentQueries']>(async () => [
+      pq(1, 'a.example'),
+      pq(2, 'b.example'),
+    ]),
+    queriesAfter: vi.fn<FeedClient['queriesAfter']>(async () => []),
+    listNames: vi.fn<FeedClient['listNames']>(async () => new Map<number, string>()),
     ...opts.client,
   }
   const feed = new PiholeFeed({
@@ -69,7 +72,7 @@ describe('PiholeFeed', () => {
 
   it('en cada sondeo pide solo lo posterior al último id visto', async () => {
     const { feed, events, client } = setup()
-    ;(client.queriesAfter as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
+    vi.mocked(client.queriesAfter).mockResolvedValueOnce([
       pq(3, 'securepubads.g.doubleclick.net', { status: 'GRAVITY', outcome: 'blocked' }),
     ])
     feed.start()
@@ -110,10 +113,12 @@ describe('PiholeFeed', () => {
   it('usa el nombre de la lista Gravity para categorizar', async () => {
     const { feed, events } = setup({
       client: {
-        recentQueries: vi.fn(async () => [
+        recentQueries: vi.fn<FeedClient['recentQueries']>(async () => [
           pq(1, 'xk3j9.example', { status: 'GRAVITY', outcome: 'blocked' }, 7),
         ]),
-        listNames: vi.fn(async () => new Map([[7, 'https://urlhaus.abuse.ch/hostfile/']])),
+        listNames: vi.fn<FeedClient['listNames']>(
+          async () => new Map([[7, 'https://urlhaus.abuse.ch/hostfile/']]),
+        ),
       },
     })
     feed.start()
@@ -123,10 +128,12 @@ describe('PiholeFeed', () => {
   })
 
   it('ignora el list_id de consultas permitidas (CACHE) al categorizar', async () => {
-    const listNames = vi.fn(async () => new Map([[132, 'https://openphish.com/feed.txt']]))
+    const listNames = vi.fn<FeedClient['listNames']>(
+      async () => new Map([[132, 'https://openphish.com/feed.txt']]),
+    )
     const { feed, events } = setup({
       client: {
-        recentQueries: vi.fn(async () => [
+        recentQueries: vi.fn<FeedClient['recentQueries']>(async () => [
           pq(1, 'a.root-servers.net', { status: 'CACHE', outcome: 'allowed' }, 132),
         ]),
         listNames,
@@ -141,7 +148,7 @@ describe('PiholeFeed', () => {
 
   it('errores: unreachable con backoff creciente y recuperación a ok', async () => {
     const queriesAfter = vi
-      .fn()
+      .fn<FeedClient['queriesAfter']>()
       .mockRejectedValueOnce(new PiholeError('unreachable', 'x'))
       .mockRejectedValueOnce(new PiholeError('unreachable', 'x'))
       .mockResolvedValue([])
@@ -159,7 +166,9 @@ describe('PiholeFeed', () => {
   })
 
   it('auth-failed se refleja en el estado y espera bastante antes de reintentar', async () => {
-    const recentQueries = vi.fn().mockRejectedValue(new PiholeError('auth-failed', 'x', 401))
+    const recentQueries = vi
+      .fn<FeedClient['recentQueries']>()
+      .mockRejectedValue(new PiholeError('auth-failed', 'x', 401))
     const { feed, states } = setup({ client: { recentQueries } })
     feed.start()
     await vi.advanceTimersByTimeAsync(10)
@@ -192,7 +201,7 @@ describe('PiholeFeed', () => {
   it('limita el volumen por ciclo tras un corte largo', async () => {
     const burst = Array.from({ length: 500 }, (_, i) => pq(10 + i, `d${i}.example`))
     const { feed, events, client } = setup()
-    ;(client.queriesAfter as ReturnType<typeof vi.fn>).mockResolvedValueOnce(burst)
+    vi.mocked(client.queriesAfter).mockResolvedValueOnce(burst)
     feed.start()
     await vi.advanceTimersByTimeAsync(10)
     events.length = 0

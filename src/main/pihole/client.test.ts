@@ -159,9 +159,8 @@ describe('PiholeClient: auth', () => {
     await c.queries({ length: 5 })
     await c.history()
     await c.logout()
-    for (const r of mock.requests) {
-      if (r.method !== 'GET') expect(r.url).toBe('/api/auth')
-    }
+    const nonGet = mock.requests.filter((r) => r.method !== 'GET')
+    expect(nonGet.filter((r) => r.url !== '/api/auth')).toEqual([])
   })
 
   it('rechaza URLs que no sean http/https', () => {
