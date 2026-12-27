@@ -7,8 +7,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   check:
+    if: github.event.repository.visibility == 'public'
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -21,17 +27,19 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - run: npm ci
       - run: npm run lint
       - run: npx tsc --noEmit
       - run: npm test
 
-  build:
+  draft:
     needs: check
-    strategy:
-      matrix:
-        os: [windows-2025, macos-26, ubuntu-26.04]
-    runs-on: ${{ matrix.os }}
+    if: github.event.repository.visibility == 'public'
+    timeout-minutes: 5
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
     defaults:
       run:
         shell: bash
@@ -39,51 +47,160 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '26.15.1'
       - name: Comprobar que el tag coincide con la versión
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          version="$(node -p 'require("./package.json").version')"
+          version="$(jq -r .version package.json)"
           if [ "$TAG" != "v$version" ]; then
             echo "El tag $TAG no coincide con la versión $version de package.json" >&2
             exit 1
           fi
-      - run: npm ci
-      - run: node scripts/fetch-geo.mjs
-      - name: Comprobar la base geo
-        run: test -s data/geo/dbip-country-lite.mmdb
-      - run: npm run dist
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: installers-${{ matrix.os }}
-          if-no-files-found: error
-          path: |
-            release/*.exe
-            release/*.dmg
-            release/*.AppImage
-            release/*.deb
-
-  release:
-    needs: [check, build]
-    runs-on: ubuntu-26.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          path: dist
-          pattern: installers-*
-          merge-multiple: true
-      - name: Checksums y borrador de la release
+      - name: Crear o reutilizar el borrador
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          cd dist
+          # Se listan las releases para no confundir un fallo de la API con "no existe".
+          state="$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name == env.TAG) | .draft')"
+          case "$state" in
+            '')
+              gh release create "$TAG" --draft --verify-tag --title "$TAG" \
+                --notes "Unsigned builds: Windows SmartScreen and macOS Gatekeeper will warn. macOS builds are compiled and packaged in CI but have not been tested on real hardware."
+              ;;
+            true)
+              # Unos checksums de un intento anterior ya no valen.
+              assets="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+              if grep -qx SHA256SUMS.txt <<< "$assets"; then
+                gh release delete-asset "$TAG" SHA256SUMS.txt --yes
+              fi
+              ;;
+            *)
+              echo "La release $TAG ya está publicada o hay varias con ese tag; no se toca" >&2
+              exit 1
+              ;;
+          esac
+
+  build:
+    needs: draft
+    if: github.event.repository.visibility == 'public'
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        os: [windows-2025, macos-26, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    # Un nombre por instalador: los outputs de las tres ejecuciones de la matriz se combinan.
+    outputs:
+      win_x64: ${{ steps.upload.outputs.win_x64 }}
+      mac_x64: ${{ steps.upload.outputs.mac_x64 }}
+      mac_arm64: ${{ steps.upload.outputs.mac_arm64 }}
+      linux_appimage: ${{ steps.upload.outputs.linux_appimage }}
+      linux_deb: ${{ steps.upload.outputs.linux_deb }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - run: npm ci
+      - run: node scripts/fetch-geo.mjs
+      - name: Comprobar la base geo
+        run: test -s data/geo/dbip-country-lite.mmdb
+      - run: npm run dist
+      - name: Subir los instaladores al borrador
+        id: upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          case "$RUNNER_OS" in
+            Windows)
+              files=("release/pihole-globe-$version-win-x64.exe")
+              keys=(win_x64)
+              ;;
+            macOS)
+              files=(
+                "release/pihole-globe-$version-mac-x64.dmg"
+                "release/pihole-globe-$version-mac-arm64.dmg"
+              )
+              keys=(mac_x64 mac_arm64)
+              ;;
+            Linux)
+              files=(
+                "release/pihole-globe-$version-linux-x86_64.AppImage"
+                "release/pihole-globe-$version-linux-amd64.deb"
+              )
+              keys=(linux_appimage linux_deb)
+              ;;
+            *)
+              echo "Sistema no esperado: $RUNNER_OS" >&2
+              exit 1
+              ;;
+          esac
+          for i in "${!files[@]}"; do
+            file="${files[$i]}"
+            if [ ! -s "$file" ]; then
+              echo "Falta el instalador $file" >&2
+              exit 1
+            fi
+            # Por la entrada estándar la salida no depende de la ruta. macOS puede no tener sha256sum.
+            if command -v sha256sum > /dev/null; then
+              sum="$(sha256sum < "$file")"
+            else
+              sum="$(shasum -a 256 < "$file")"
+            fi
+            echo "${keys[$i]}=${sum%% *}" >> "$GITHUB_OUTPUT"
+          done
+          draft="$(gh release view "$TAG" --json isDraft --jq .isDraft)"
+          if [ "$draft" != true ]; then
+            echo "La release $TAG ya está publicada; no se sobrescribe" >&2
+            exit 1
+          fi
+          # Al relanzar solo los jobs fallidos, draft no se repite: los checksums anteriores ya no valen.
+          assets="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+          if grep -qx SHA256SUMS.txt <<< "$assets"; then
+            # Otro job de la matriz puede haberlo borrado antes; lo que cuenta es que ya no esté.
+            gh release delete-asset "$TAG" SHA256SUMS.txt --yes || echo "No se pudo borrar SHA256SUMS.txt; se comprueba si sigue" >&2
+            assets="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+            if grep -qx SHA256SUMS.txt <<< "$assets"; then
+              echo "SHA256SUMS.txt sigue en la release $TAG" >&2
+              exit 1
+            fi
+          fi
+          gh release upload "$TAG" "${files[@]}" --clobber
+
+  checksums:
+    needs: build
+    if: github.event.repository.visibility == 'public'
+    timeout-minutes: 15
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Comprobar los instaladores y subir los checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          SHA_WIN_X64: ${{ needs.build.outputs.win_x64 }}
+          SHA_MAC_X64: ${{ needs.build.outputs.mac_x64 }}
+          SHA_MAC_ARM64: ${{ needs.build.outputs.mac_arm64 }}
+          SHA_LINUX_APPIMAGE: ${{ needs.build.outputs.linux_appimage }}
+          SHA_LINUX_DEB: ${{ needs.build.outputs.linux_deb }}
+        run: |
           version="${TAG#v}"
           files=(
             "pihole-globe-$version-win-x64.exe"
@@ -92,7 +209,32 @@ jobs:
             "pihole-globe-$version-linux-x86_64.AppImage"
             "pihole-globe-$version-linux-amd64.deb"
           )
+          patterns=()
+          for file in "${files[@]}"; do
+            patterns+=(--pattern "$file")
+          done
+          mkdir dist
+          gh release download "$TAG" --dir dist "${patterns[@]}"
+          cd dist
+          # sha256sum falla si falta cualquiera de los cinco.
           sha256sum -- "${files[@]}" > SHA256SUMS.txt
-          gh release create "$TAG" --draft --verify-tag --title "$TAG" \
-            --notes "Unsigned builds: Windows SmartScreen and macOS Gatekeeper will warn. macOS builds are compiled and packaged in CI but have not been tested on real hardware." \
-            "${files[@]}" SHA256SUMS.txt
+          # Lo descargado tiene que ser lo que se compiló (mismo orden que files).
+          expected=("$SHA_WIN_X64" "$SHA_MAC_X64" "$SHA_MAC_ARM64" "$SHA_LINUX_APPIMAGE" "$SHA_LINUX_DEB")
+          for i in "${!files[@]}"; do
+            file="${files[$i]}"
+            if [ -z "${expected[$i]}" ]; then
+              echo "No hay hash de compilación de $file; relanza todos los jobs" >&2
+              exit 1
+            fi
+            sum="$(sha256sum < "$file")"
+            if [ "${sum%% *}" != "${expected[$i]}" ]; then
+              echo "El hash de $file no coincide con el de la compilación" >&2
+              exit 1
+            fi
+          done
+          draft="$(gh release view "$TAG" --json isDraft --jq .isDraft)"
+          if [ "$draft" != true ]; then
+            echo "La release $TAG ya está publicada; no se sobrescribe" >&2
+            exit 1
+          fi
+          gh release upload "$TAG" SHA256SUMS.txt --clobber
